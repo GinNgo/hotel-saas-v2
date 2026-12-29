@@ -15,5 +15,6 @@ public sealed record GetRefundRequestsQuery(
     DateOnly? DateTo = null,
     string? SearchTerm = null,
     int Page = 1,
-    int PageSize = 20
-) : IRequest<PagedResult<RefundRequestDto>>;
+    int PageSize = ListQuery.DefaultSize,
+    string? SortBy = null,
+    string? SortDirection = null) : IRequest<PagedResult<RefundRequestDto>>;

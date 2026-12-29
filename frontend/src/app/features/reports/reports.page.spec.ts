@@ -283,6 +283,43 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     component = fixture.componentInstance;
   });
 
+  it('restricts report search to the property table and sorting to visible metrics', () => {
+    component.groupAnalytics.set(sampleGroupAnalytics);
+    component.propertyList.search.set('sg-central');
+    expect(component.propertyList.rows().map(row => row.propertyId)).toEqual(['p1']);
+    component.propertyList.search.set('ho chi minh');
+    expect(component.propertyList.rows().map(row => row.propertyId)).toEqual(['p1']);
+    expect(component.overview()?.totalRevenue).toBe(sampleGroupAnalytics.totalRevenue);
+    component.togglePropertySort('adr');
+    expect(component.propertySortField()).toBe('revenue');
+    component.advancedReports.set(true);
+    component.togglePropertySort('adr');
+    expect(component.propertySortField()).toBe('adr');
+  });
+
+  it('keeps every branch in the charts when the table is paged, sorted or filtered', () => {
+    const properties = Array.from({ length: 23 }, (_, i) => ({
+      ...sampleGroupAnalytics.properties[0], propertyId: String(i), revenue: (i + 1) * 1000,
+      propertyName: i === 0 ? 'Đà Nẵng' : 'Cơ sở ' + (i + 1),
+    }));
+    component.groupAnalytics.set({ ...sampleGroupAnalytics, totalProperties: 23, properties });
+    const table = component.propertyList;
+    expect(table.rows()).toHaveLength(10);
+    expect(table.rows()[0].revenue).toBe(23000);
+    table.page.set(3);
+    expect(table.rows()).toHaveLength(3);
+    component.togglePropertySort('revenue');
+    expect(table.current()).toBe(1);
+    expect(table.rows()[0].revenue).toBe(1000);
+    table.page.set(2);
+    table.setSearch('da nang');
+    expect(table.current()).toBe(1);
+    expect(table.rows().map(row => row.propertyName)).toEqual(['Đà Nẵng']);
+    expect(component.groupPerformanceLabels()).toHaveLength(23);
+    expect(component.groupPerformanceRevenue()).toEqual(properties.map(row => row.revenue));
+    expect(component.groupPerformanceOccupancy()).toHaveLength(23);
+  });
+
   it('1. should mount with default activeTab as "group" and 30 selected days', () => {
     expect(component.activeTab()).toBe('group');
     expect(component.selectedDays()).toBe(30);

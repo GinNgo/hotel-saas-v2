@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injector } from '@angular/core';
 import { of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -9,7 +9,7 @@ import { GuestAccountService } from './guest-account.service';
 function setup() {
   const auth = { currentUser: { id: 'a', fullName: 'Khách 1234' }, updateCurrentUser: vi.fn() };
   const response = new Subject<{ data: unknown }>();
-  const http = { get: vi.fn(() => response), patch: vi.fn() };
+  const http = { get: vi.fn((_url: string, _request?: { params: HttpParams }) => response), patch: vi.fn() };
   const injector = Injector.create({ providers: [
     GuestAccountService,
     { provide: HttpClient, useValue: http },
@@ -17,6 +17,21 @@ function setup() {
   ] });
   return { service: injector.get(GuestAccountService), auth, response, http };
 }
+
+describe('Guest booking history', () => {
+  it('passes trimmed search and ordering together with the requested page', () => {
+    const { service, http } = setup();
+    service.getBookings(3, 20, { search: '  Hải Vân  ', sortBy: 'totalAmount', sortDirection: 'desc' }).subscribe();
+    expect(http.get).toHaveBeenCalledWith(expect.stringMatching(/guest\/bookings$/), {
+      params: expect.objectContaining({}),
+    });
+    const [, request] = http.get.mock.calls[0];
+    const params = request!.params;
+    expect(Object.fromEntries(params.keys().map(key => [key, params.get(key)]))).toEqual({
+      page: '3', pageSize: '20', search: 'Hải Vân', sortBy: 'totalAmount', sortDirection: 'desc',
+    });
+  });
+});
 
 describe('Guest account badge', () => {
   it('shares pending profile reads and updates a phone session from the saved identity', () => {

@@ -1,3 +1,6 @@
+import { CompactSortComponent } from '../../shared/components/list-controls/list-controls.component';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { LocalListService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -94,6 +97,8 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    CompactSortComponent,
+    PaginationComponent,
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
@@ -147,7 +152,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
         <app-stat-card
           [title]="'promotions.kpi.active' | t"
           [value]="activeCount()"
-          [subtitle]="'promotions.kpi.activeSub' | t"
+          subtitle="Gồm cả mã ngoài thời gian đặt phòng"
           variant="emerald"
         >
           <i icon class="pi pi-check-circle text-lg" aria-hidden="true"></i>
@@ -165,7 +170,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
         <app-stat-card
           [title]="'promotions.kpi.paused' | t"
           [value]="inactiveCount()"
-          subtitle="Đã tắt hoặc chờ mở"
+          subtitle="Mã đang tắt"
           variant="slate"
         >
           <i icon class="pi pi-pause-circle text-lg" aria-hidden="true"></i>
@@ -174,21 +179,29 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
 
       <!-- Filter Bar -->
       <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div class="flex flex-1 flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div class="relative flex-1 max-w-md">
+        <div class="flex flex-1 flex-col flex-wrap sm:flex-row items-stretch sm:items-center gap-3">
+          <div class="relative min-w-0 flex-1 sm:min-w-52 max-w-md">
             <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
             <label for="promo-search-input" class="sr-only">Tìm kiếm mã khuyến mãi</label>
             <input
               id="promo-search-input"
-              type="text"
+              type="search"
               [ngModel]="searchQuery()"
               (ngModelChange)="searchQuery.set($event)"
-              placeholder="Tìm theo mã (VD: SUMMER20) hoặc tên chương trình..."
+              placeholder="Tìm mã, tên hoặc mô tả"
               class="min-h-[44px] w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 transition-all"
             />
           </div>
 
-          <div role="group" aria-label="Lọc trạng thái mã khuyến mãi" class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <select aria-label="Thời gian đặt phòng của mã khuyến mãi"
+            class="min-h-11 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm"
+            [ngModel]="bookingFilter()" (ngModelChange)="bookingFilter.set($event)">
+            <option value="all">Mọi thời hạn đặt phòng</option>
+            <option value="upcoming">Chưa đến hạn đặt</option>
+            <option value="current">Trong hạn đặt</option>
+            <option value="expired">Hết hạn đặt</option>
+          </select>
+          <div role="group" aria-label="Lọc trạng thái mã khuyến mãi" class="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
               type="button"
               (click)="setStatusFilter('all')"
@@ -250,6 +263,8 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
         <div class="py-16 flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200/80">
           <app-loading-spinner size="lg" message="Đang tải danh sách mã khuyến mãi..." />
         </div>
+      } @else if (promotions().length && !filteredPromotions().length) {
+        <p class="p-4 text-sm" role="status">Không tìm thấy mã phù hợp. Hãy đổi từ khóa hoặc bộ lọc.</p>
       } @else if (filteredPromotions().length === 0) {
         <div class="bg-white rounded-2xl border border-slate-200/80 p-8 shadow-2xs">
           <app-empty-state
@@ -274,7 +289,8 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 shadow-2xs overflow-hidden">
           <!-- Mobile Cards (< md) -->
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            @for (promo of filteredPromotions(); track promo.id) {
+            <app-compact-sort [columns]="sortColumns" [field]="sortField()" [direction]="sortDirection()" (changed)="toggleSort($event)" />
+            @for (promo of promotionList.rows(); track promo.id) {
               <div class="p-4 space-y-3">
                 <div class="flex items-start justify-between gap-2">
                   <div>
@@ -381,7 +397,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
-                @for (promo of filteredPromotions(); track promo.id) {
+                @for (promo of promotionList.rows(); track promo.id) {
                   <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
                     <td class="px-5 py-4 align-top">
                       <div class="flex items-center gap-2 flex-wrap">
@@ -476,6 +492,8 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
           </div>
         </div>
       }
+      <app-pagination [page]="promotionList.current()" [pageSize]="promotionList.pageSize()" [totalCount]="promotionList.count()"
+          (pageChange)="promotionList.page.set($event)" (pageSizeChange)="promotionList.resize($event)" />
 
       <ng-template #usageDetails let-promo>
         <div class="tabular-nums">
@@ -756,10 +774,8 @@ export class PromotionsPageComponent implements OnInit {
   readonly errorMessage = signal<string | null>(null);
   readonly modalError = signal<string | null>(null);
 
-  readonly searchQuery = signal<string>('');
   readonly statusFilter = signal<'all' | 'active' | 'inactive'>('all');
-  readonly sortField = signal<'code' | 'type' | 'usage' | 'endsAt'>('endsAt');
-  readonly sortDirection = signal<'asc' | 'desc'>('desc');
+  readonly bookingFilter = signal<'all' | 'current' | 'upcoming' | 'expired'>('all');
 
   readonly showModal = signal<boolean>(false);
   readonly editingPromo = signal<PromotionDto | null>(null);
@@ -770,50 +786,37 @@ export class PromotionsPageComponent implements OnInit {
     this.promotions().reduce((acc, item) => acc + this.usedCount(item), 0)
   );
 
-  readonly filteredPromotions = computed(() => {
-    const query = this.searchQuery().trim().toLowerCase();
-    const filter = this.statusFilter();
-    const field = this.sortField();
-    const dir = this.sortDirection() === 'asc' ? 1 : -1;
-
-    const list = this.promotions().filter(promo => {
-      if (filter === 'active' && !promo.isActive) return false;
-      if (filter === 'inactive' && promo.isActive) return false;
-      if (!query) return true;
-      return (
-        promo.code.toLowerCase().includes(query) ||
-        promo.name.toLowerCase().includes(query) ||
-        (promo.description ?? '').toLowerCase().includes(query)
+  readonly promotionList = new LocalListService<PromotionDto, 'code' | 'type' | 'usage' | 'endsAt'>(
+    computed(() => {
+      const status = this.statusFilter();
+      const period = this.bookingFilter();
+      const now = Date.now();
+      return this.promotions().filter(p =>
+        (status === 'all' || p.isActive === (status === 'active')) &&
+        (period === 'all' || this.bookingWindow(p, now) === period)
       );
-    });
-
-    return [...list].sort((a, b) => {
-      switch (field) {
-        case 'code':
-          return a.code.localeCompare(b.code) * dir;
-        case 'type':
-          return a.type.localeCompare(b.type) * dir;
-        case 'usage':
-          return (this.usedCount(a) - this.usedCount(b)) * dir;
-        case 'endsAt':
-        default:
-          return (new Date(a.endsAtUtc).getTime() - new Date(b.endsAtUtc).getTime()) * dir;
-      }
-    });
-  });
+    }),
+    [
+      { key: 'code', label: 'Mã', value: row => row.code },
+      { key: 'type', label: 'Loại', value: row => this.getTypeLabel(row.type) },
+      { key: 'usage', label: 'Số lần sử dụng', value: row => this.usedCount(row) },
+      { key: 'endsAt', label: 'Hạn dùng', value: row => Date.parse(row.endsAtUtc) },
+    ],
+    row => `${row.code} ${row.name ?? ''} ${row.description ?? ''}`,
+    () => [this.statusFilter(), this.bookingFilter()], { key: 'endsAt', direction: 'desc' },
+  );
+  readonly searchQuery = this.promotionList.search;
+  readonly filteredPromotions = this.promotionList.results;
+  readonly sortColumns = this.promotionList.columns;
+  readonly sortField = this.promotionList.sortBy;
+  readonly sortDirection = this.promotionList.direction;
 
   toggleSort(field: 'code' | 'type' | 'usage' | 'endsAt'): void {
-    if (this.sortField() === field) {
-      this.sortDirection.update(d => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.sortField.set(field);
-      this.sortDirection.set(field === 'endsAt' || field === 'usage' ? 'desc' : 'asc');
-    }
+    this.promotionList.sort(field, field === 'endsAt' || field === 'usage' ? 'desc' : 'asc');
   }
 
   getAriaSort(field: 'code' | 'type' | 'usage' | 'endsAt'): 'ascending' | 'descending' | 'none' {
-    if (this.sortField() !== field) return 'none';
-    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
+    return this.promotionList.ariaSort(field);
   }
 
   getSortIcon(field: 'code' | 'type' | 'usage' | 'endsAt'): string {
@@ -857,7 +860,7 @@ export class PromotionsPageComponent implements OnInit {
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.promotionService.getPromotions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.promotionList.latest(this.promotionService.getPromotions()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: list => {
         this.promotions.set(list);
         this.loading.set(false);
@@ -887,9 +890,14 @@ export class PromotionsPageComponent implements OnInit {
     return `Tặng ${Math.max(1, Math.floor(promo.value))} đêm`;
   }
 
+  private bookingWindow(promo: PromotionDto, now: number): 'expired' | 'upcoming' | 'current' {
+    if (Date.parse(promo.endsAtUtc) < now) return 'expired';
+    if (Date.parse(promo.startsAtUtc) > now) return 'upcoming';
+    return 'current';
+  }
+
   isExpired(promo: PromotionDto): boolean {
-    const endsAt = new Date(promo.endsAtUtc).getTime();
-    return !Number.isNaN(endsAt) && endsAt < Date.now();
+    return this.bookingWindow(promo, Date.now()) === 'expired';
   }
 
   usedCount(promo: PromotionDto): number {
@@ -897,9 +905,10 @@ export class PromotionsPageComponent implements OnInit {
   }
 
   availabilityLabel(promo: PromotionDto): string {
-    if (this.isExpired(promo)) return 'Đã hết hạn đặt phòng';
+    const period = this.bookingWindow(promo, Date.now());
+    if (period === 'expired') return 'Đã hết hạn đặt phòng';
     if (!promo.isActive) return 'Đang tạm ngừng';
-    if (Date.parse(promo.startsAtUtc) > Date.now()) return 'Chưa mở đặt phòng';
+    if (period === 'upcoming') return 'Chưa mở đặt phòng';
     if (promo.maxUsage == null) return 'Không giới hạn tổng lượt';
     const remaining = promo.maxUsage - promo.currentUsage;
     if (remaining <= 0) return this.usedCount(promo) >= promo.maxUsage ? 'Đã hết lượt' : 'Tạm hết lượt';

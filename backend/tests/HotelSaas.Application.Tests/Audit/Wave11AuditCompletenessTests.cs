@@ -657,6 +657,18 @@ public sealed class Wave11AuditCompletenessTests
         Assert.Single(byTenantFilter.Data!.Items);
         Assert.Equal(logB.Id, byTenantFilter.Data.Items[0].Id);
 
+        var sorted = new GetPlatformAuditLogsQuery(PageSize: 1, SortBy: "action", SortDirection: "asc");
+        Assert.Equal(logA.Id, Assert.Single((await platformHandler.Handle(sorted, default)).Data!.Items).Id);
+        Assert.Equal(logB.Id, Assert.Single((await platformHandler.Handle(sorted with { Page = 2 }, default)).Data!.Items).Id);
+        var filtered = sorted with { Search = ".vn", SortBy = "userFullName", SortDirection = "desc" };
+        var result = (await platformHandler.Handle(filtered, default)).Data!;
+        Assert.Equal(2, result.TotalCount);
+        Assert.Equal(logA.Id, Assert.Single(result.Items).Id);
+        Assert.Equal(logB.Id, Assert.Single((await platformHandler.Handle(filtered with { Page = 2 }, default)).Data!.Items).Id);
+        var branchSort = new GetAuditLogsQuery(SortBy: "propertyName", Search: "sai gon");
+        Assert.Equal(logA.Id, Assert.Single((await tenantHandler.Handle(branchSort, default)).Data!.Items).Id);
+        Assert.Empty((await tenantHandler.Handle(branchSort with { Search = "Mekong" }, default)).Data!.Items);
+
         // 5. Detail endpoint also populates TenantName
         var detailHandler = new GetPlatformAuditLogByIdQueryHandler(db, superAdminCtx);
         var detailResp = await detailHandler.Handle(new GetPlatformAuditLogByIdQuery(logA.Id), CancellationToken.None);

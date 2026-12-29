@@ -1,5 +1,8 @@
 import { TranslatePipe } from '../../../../core/i18n';
 import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
+import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
+import { ListControlsComponent, ListSortHeaderComponent } from '../../../../shared/components/list-controls/list-controls.component';
+import { ListQueryService } from '../../../../core/services/list-query.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -20,7 +23,10 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
   selector: 'app-cashier-shift-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, VndCurrencyPipe, BusinessDateTimePipe, TranslatePipe],
+  imports: [
+    CommonModule, FormsModule, VndCurrencyPipe, BusinessDateTimePipe, TranslatePipe,
+    ListSortHeaderComponent, PaginationComponent, ListControlsComponent,
+  ],
   template: `
     <section
       class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 px-4 pt-4 pb-1 sm:px-5 space-y-3 shadow-2xs"
@@ -317,19 +323,28 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
       <details class="space-y-2 pb-2">
         <summary class="min-h-11 py-3 cursor-pointer font-semibold text-sm text-slate-700 dark:text-slate-200">{{ 'payments.shift.historyDetails' | t }}</summary>
         <p class="text-sm text-slate-600 dark:text-slate-300">Két tính theo người thực thu và thực chi. Chứng từ thiếu người thực hiện chỉ được tính khi có một ca mở tại thời điểm giao dịch.</p>
-        @if (history().length === 0) {
+        @if (historyList(); as list) {
+          <app-list-controls [list]="list" placeholder="Tìm mã ca hoặc thu ngân" (changed)="historyChanged.emit()" />
+        }
+        @if (historyError()) {
+          <div role="alert" class="text-sm text-rose-700 dark:text-rose-300">
+            {{ historyError() }}
+            <button type="button" class="min-h-11 px-3 underline" (click)="historyChanged.emit()">Thử lại</button>
+          </div>
+        } @else if (history().length === 0) {
           <p class="text-xs text-slate-500 py-3">Chưa có lịch sử ca thu ngân.</p>
         } @else {
           <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
             <table class="min-w-full text-xs text-left">
               <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                 <tr>
-                  <th class="px-3 py-2 font-semibold">Mã ca</th>
-                  <th class="px-3 py-2 font-semibold">Thu ngân</th>
+                  <th [appListSort]="sortHistory" field="shiftCode" (changed)="historyChanged.emit()" class="px-3 py-0 font-semibold">Mã ca</th>
+                  <th [appListSort]="sortHistory" field="cashierName" (changed)="historyChanged.emit()" class="px-3 py-0 font-semibold">Thu ngân</th>
+                  <th [appListSort]="sortHistory" field="openedAtUtc" (changed)="historyChanged.emit()" class="px-3 py-0 font-semibold">Mở ca</th>
                   <th class="px-3 py-2 font-semibold">Trạng thái</th>
                   <th class="px-3 py-2 font-semibold text-right">Dự kiến</th>
                   <th class="px-3 py-2 font-semibold text-right">Thực đếm</th>
-                  <th class="px-3 py-2 font-semibold text-right">Chênh lệch</th>
+                  <th [appListSort]="sortHistory" field="varianceVnd" (changed)="historyChanged.emit()" class="px-3 py-0 font-semibold text-right">Chênh lệch</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
@@ -337,6 +352,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
                   <tr>
                     <td class="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">{{ item.shiftCode }}</td>
                     <td class="px-3 py-2 text-slate-700 dark:text-slate-300">{{ item.cashierName }}</td>
+                    <td class="px-3 py-2 whitespace-nowrap">{{ item.openedAtUtc | businessDateTime }}</td>
                     <td class="px-3 py-2">{{ item.status === 'Closed' ? 'Đã đóng' : 'Đang mở' }}</td>
                     <td class="px-3 py-2 text-right tabular-nums">{{ item.expectedCashVnd | vndCurrency }}</td>
                     <td class="px-3 py-2 text-right tabular-nums">
@@ -356,6 +372,11 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
             </table>
           </div>
         }
+        @if (historyList(); as list) {
+          <app-pagination [page]="list.page()" [pageSize]="list.pageSize()" [totalCount]="historyCount()"
+            (pageChange)="list.page.set($event); historyChanged.emit()"
+            (pageSizeChange)="list.resize($event); historyChanged.emit()" />
+        }
       </details>
       }
       }
@@ -367,6 +388,12 @@ export class CashierShiftPanelComponent {
   readonly propertyName = input<string>('Chi nhánh hiện tại');
   readonly activeShift = input<CashierShiftDto | null>(null);
   readonly history = input<readonly CashierShiftDto[]>([]);
+  readonly historyList = input<ListQueryService>();
+  private readonly fallbackList = new ListQueryService();
+  get sortHistory(): ListQueryService { return this.historyList() ?? this.fallbackList; }
+  readonly historyCount = input(0);
+  readonly historyError = input<string | null>(null);
+  readonly historyChanged = output<void>();
   readonly loading = input<boolean>(false);
   readonly unavailable = input(false);
   readonly retryRequested = output<void>();

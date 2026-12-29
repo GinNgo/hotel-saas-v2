@@ -1,8 +1,9 @@
+import type { ListOptions } from '../services/list-query.service';
 /** Lifecycle states returned by the invoice API. */
 export type InvoiceStatus = 'Draft' | 'Issued' | 'Voided';
 
 /** Optional filters and pagination applied within the authorized scope. */
-export interface InvoiceFilters {
+export interface InvoiceFilters extends ListOptions {
   page: number;
   pageSize: number;
   propertyId?: string | null;

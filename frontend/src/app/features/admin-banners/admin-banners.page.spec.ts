@@ -101,14 +101,14 @@ describe('AdminBannersPage', () => {
   });
 
   it('uses rendered pagination and moves back one page after removing the last item', () => {
-    page.banners.set(Array.from({ length: 21 }, (_, i) => ({ ...banner, id: String(i) })));
+    page.banners.set(Array.from({ length: 11 }, (_, i) => ({ ...banner, id: String(i) })));
     fixture.detectChanges();
     root.querySelector<HTMLButtonElement>('app-pagination button[aria-label="Trang sau"]')!.click();
     fixture.detectChanges();
-    expect(page.pagination.items().map(b => b.id)).toEqual(['20']);
-    return page.deleteBanner(page.pagination.items()[0]).then(() => {
-      expect(page.pagination.page()).toBe(1);
-      expect(page.banners()).toHaveLength(20);
+    expect(page.list.rows().map(b => b.id)).toEqual(['10']);
+    return page.deleteBanner(page.list.rows()[0]).then(() => {
+      expect(page.list.paging.current()).toBe(1);
+      expect(page.banners()).toHaveLength(10);
     });
   });
 
@@ -132,5 +132,16 @@ describe('AdminBannersPage', () => {
     fixture.destroy();
     await request;
     expect(api.deleteBanner).not.toHaveBeenCalled();
+  });
+
+  it('filters the complete catalog by publication flag and URL and clears the filters', () => {
+    page.banners.set([banner, { ...banner, id: '2', isActive: false, targetUrl: '/khuyen-mai' }]);
+    page.list.search.set('khuyen-mai');
+    page.list.status.set('active');
+    expect(page.list.rows()).toHaveLength(0);
+    page.list.status.set('inactive');
+    expect(page.list.rows().map(b => b.id)).toEqual(['2']);
+    page.list.reset();
+    expect(page.list.rows()).toHaveLength(2);
   });
 });

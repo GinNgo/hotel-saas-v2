@@ -120,11 +120,84 @@ describe('Real-session guest account', () => {
     expect(root.textContent).toContain('LS1001');
     comp.retryBookings();
     fixture.detectChanges();
-    expect(mockGuestService.getBookings).toHaveBeenLastCalledWith(2, 20);
+    expect(mockGuestService.getBookings).toHaveBeenLastCalledWith(2, 20, {});
     expect(root.textContent).toContain('LS1026');
     expect(comp.overviewStay()?.reference).toBe('LS1001');
     expect(comp.totalSpentVnd()).toBe(0);
     expect(comp.activeBookingsCount()).toBe(1);
+  });
+
+  it('searches and sorts the entire booking history without changing the account overview', () => {
+    const recent = {
+      id: 'r1', reference: 'LS1001', property: { id: 'p1', name: 'Hải Vân', slug: 'hai-van' },
+      roomTypeName: 'Suite', rentalType: 'Daily', status: 'CheckedOut', currency: 'VND',
+      checkInDate: '2027-01-21', checkOutDate: '2027-01-22', totalAmount: 760000,
+    };
+    const page = { items: [recent], totalCount: 26, page: 1, pageSize: 10, totalPages: 3,
+      netPaidVnd: 760000, activeCount: 0 };
+    const pending = new Subject<GuestPagedBookingsDto>();
+    mockGuestService.getBookings.mockReturnValueOnce(of(page)).mockReturnValueOnce(pending)
+      .mockReturnValueOnce(of({ ...page, items: [], totalCount: 0, totalPages: 0 }))
+      .mockReturnValueOnce(of(page));
+    users.next({ id: 'u1', fullName: 'Khách A', email: 'a@example.com', globalRole: 'Customer', tenantId: null });
+    const fixture = TestBed.createComponent(GuestProfilePageComponent);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+    comp.selectTab('bookings');
+    comp.loadBookings(2);
+    comp.bookingList.setSort('totalAmount', 'desc');
+    comp.bookingList.setSearch('  LS9999  ');
+    comp.loadBookings();
+    pending.next({ ...page, page: 2 });
+    fixture.detectChanges();
+    expect(mockGuestService.getBookings).toHaveBeenLastCalledWith(1, 10,
+      { search: 'LS9999', sortBy: 'totalAmount', sortDirection: 'desc' });
+    expect(fixture.nativeElement.textContent).toContain('Không tìm thấy đặt phòng phù hợp.');
+    expect(comp.bookingPage()?.totalCount).toBe(0);
+    expect(comp.accountBookingCount()).toBe(26);
+    expect(comp.overviewStay()?.reference).toBe('LS1001');
+    expect(comp.totalSpentVnd()).toBe(760000);
+    comp.selectTab('account');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Chưa có đơn liên kết');
+    comp.viewAllBookings();
+    expect(mockGuestService.getBookings).toHaveBeenLastCalledWith(1, 10, {});
+    expect(comp.bookingPage()?.totalCount).toBe(26);
+  });
+
+  it('filters all invoices and point transactions before paging and clears filters when switching accounts', () => {
+    users.next({ id: 'u1', fullName: 'Khách A', email: 'a@example.com', globalRole: 'Customer', tenantId: null });
+    const fixture = TestBed.createComponent(GuestProfilePageComponent);
+    const comp = fixture.componentInstance;
+    fixture.detectChanges();
+    comp.invoices.set(Array.from({ length: 12 }, (_, index) =>
+      ({ invoiceNumber: 'INV-' + index, grandTotal: index, propertyName: 'Hải Vân' } as GuestInvoiceRecordDto)));
+    comp.invoiceList.page.set(2);
+    comp.invoiceList.setSearch('inv-11');
+    expect(comp.invoiceList.current()).toBe(1);
+    expect(comp.invoiceList.rows().map(i => i.invoiceNumber)).toEqual(['INV-11']);
+    comp.invoiceList.setSearch('hai van');
+    comp.invoiceList.setSort('grandTotal', 'desc');
+    expect(comp.invoiceList.count()).toBe(12);
+    expect(comp.invoiceList.rows()[0].grandTotal).toBe(11);
+    comp.loyaltyLedger.set(Array.from({ length: 12 }, (_, index) =>
+      ({ reservationCode: 'LS-' + index, pointsDelta: index } as LoyaltyPointLedgerItemDto)));
+    comp.ledgerList.page.set(2);
+    comp.ledgerList.setSearch('LS-11');
+    expect(comp.ledgerList.rows().map(item => item.pointsDelta)).toEqual([11]);
+    comp.ledgerList.setSearch('');
+    comp.loyaltyLedger.set([
+      { createdAt: '31/12/2026 13:05', description: 'A' } as LoyaltyPointLedgerItemDto,
+      { createdAt: '01/01/2027 08:30', description: 'B' } as LoyaltyPointLedgerItemDto,
+    ]);
+    comp.ledgerList.setSort('createdAt', 'desc');
+    expect(comp.ledgerList.rows().map(item => item.description)).toEqual(['B', 'A']);
+    comp.ledgerList.setSearch('B');
+    comp.bookingList.setSearch('LS-11');
+    users.next({ id: 'u2', fullName: 'Khách B', email: 'b@example.com', globalRole: 'Customer', tenantId: null });
+    expect(comp.invoiceList.search()).toBe('');
+    expect(comp.ledgerList.search()).toBe('');
+    expect(comp.bookingList.search()).toBe('');
   });
 
   it('shows independent errors instead of empty bookings, a zero balance or unverified contact details', () => {

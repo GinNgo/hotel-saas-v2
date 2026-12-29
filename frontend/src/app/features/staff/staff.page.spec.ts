@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { StaffRole } from '../../core/models/staff.model';
 import { StaffService } from '../../core/services/staff.service';
 import { GuestService } from '../../core/services/guest.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -160,7 +161,7 @@ describe('Admin lists and roles', () => {
     const fixture = TestBed.createComponent(StaffPage);
     fixture.detectChanges();
     const page = fixture.componentInstance;
-    staff.getStaffMembers.mockReturnValueOnce(of({ items: [], totalCount: 40 }));
+    staff.getStaffMembers.mockReturnValueOnce(of({ items: [], totalCount: 20 }));
     page.onPageChange(3);
     expect(page.currentPage()).toBe(2);
     expect(staff.getStaffMembers).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
@@ -204,12 +205,75 @@ describe('Admin lists and roles', () => {
       page: 1, sortBy: 'completedStays', sortDirection: 'desc', search: 'an', loyaltyTier: 'Silver'
     }));
     page.toggleSort('completedStays');
-    guests.getGuestDirectory.mockReturnValueOnce(of({ items: [], totalCount: 40 }));
+    guests.getGuestDirectory.mockReturnValueOnce(of({ items: [], totalCount: 20 }));
     page.onPageChange(3);
     expect(guests.getGuestDirectory).toHaveBeenLastCalledWith(expect.objectContaining({
       page: 2, sortBy: 'completedStays', sortDirection: 'asc', search: 'an', loyaltyTier: 'Silver'
     }));
     expect(page.currentPage()).toBe(2);
+  });
+
+  it('combines disabled staff with role and scope without sending HQ as a property ID', () => {
+    const page = TestBed.createComponent(StaffPage).componentInstance;
+    page.currentPage.set(4);
+    page.selectedActiveFilter = false;
+    page.selectedPropertyFilter = 'hq';
+    page.selectedRoleFilter = StaffRole.Manager;
+    page.searchKeyword = '  hoang  ';
+    page.onFilterChange();
+    expect(staff.getStaffMembers).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 1, pageSize: 10, search: 'hoang', isActive: false, staffRole: StaffRole.Manager,
+      tenantWide: true, propertyId: undefined
+    }));
+    page.selectedPropertyFilter = 'branch-2';
+    page.selectedActiveFilter = null;
+    page.onFilterChange();
+    expect(staff.getStaffMembers).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 1, propertyId: 'branch-2', tenantWide: undefined, isActive: undefined
+    }));
+  });
+
+  it('distinguishes non-VIP from all guests, including guests without a membership tier', () => {
+    const page = TestBed.createComponent(GuestsPage).componentInstance;
+    page.currentPage.set(5);
+    page.selectedVipFilter = false;
+    page.selectedTierFilter = 'Standard';
+    page.onFilterChange();
+    expect(guests.getGuestDirectory).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 1, pageSize: 10, loyaltyTier: 'Standard', isVip: false
+    }));
+    page.selectedVipFilter = null;
+    page.toggleSort('fullName');
+    expect(guests.getGuestDirectory).toHaveBeenLastCalledWith(expect.objectContaining({
+      isVip: undefined, sortBy: 'fullName', loyaltyTier: 'Standard'
+    }));
+  });
+
+  it('restricts the matrix to visible roles and prevents saving a filtered-out selection', () => {
+    const fixture = TestBed.createComponent(RolesManagementComponent);
+    const page = fixture.componentInstance;
+    const roles = Array.from({ length: 11 }, (_, i) => ({
+      ...role, id: String(i), name: i === 10 ? 'Quản lý đêm' : 'Lễ tân ' + i
+    }));
+    staff.getRolesWithPermissions.mockReturnValueOnce(of(roles));
+    fixture.detectChanges();
+    page.switchToInlineMatrixView();
+    expect(page.visibleInlineRole()?.id).toBe('0');
+    page.roleList.page.set(2);
+    expect(page.roleList.rows().map(r => r.id)).toEqual(['10']);
+    expect(page.visibleInlineRole()).toBeUndefined();
+    page.saveInlineMatrixRole();
+    expect(staff.updateRole).not.toHaveBeenCalled();
+    page.searchQuery.set('quan ly dem');
+    fixture.detectChanges();
+    expect(page.roleList.page()).toBe(1);
+    expect(page.filteredRoles().map(r => r.id)).toEqual(['10']);
+    expect(fixture.nativeElement.textContent).not.toContain('Lễ tân 0');
+    page.selectRoleForInlineMatrix(roles[10]);
+    expect(page.visibleInlineRole()?.id).toBe('10');
+    page.statusFilter.set('ASSIGNED');
+    expect(page.filteredRoles()).toHaveLength(0);
+    expect(page.visibleInlineRole()).toBeUndefined();
   });
 
   it('changes the staff page size, keeping the search and property', () => {
@@ -220,9 +284,9 @@ describe('Admin lists and roles', () => {
     page.selectedPropertyFilter = 'p1';
     fixture.detectChanges();
     const paginator = fixture.debugElement.query(By.directive(PaginationComponent));
-    paginator.triggerEventHandler('pageSizeChange', 10);
+    paginator.triggerEventHandler('pageSizeChange', 20);
     expect(staff.getStaffMembers).toHaveBeenLastCalledWith(expect.objectContaining({
-      page: 1, pageSize: 10, search: 'an', propertyId: 'p1'
+      page: 1, pageSize: 20, search: 'an', propertyId: 'p1'
     }));
   });
 
@@ -233,9 +297,9 @@ describe('Admin lists and roles', () => {
     page.searchKeyword = 'an';
     fixture.detectChanges();
     const paginator = fixture.debugElement.query(By.directive(PaginationComponent));
-    paginator.triggerEventHandler('pageSizeChange', 10);
+    paginator.triggerEventHandler('pageSizeChange', 20);
     expect(guests.getGuestDirectory).toHaveBeenLastCalledWith(expect.objectContaining({
-      page: 1, pageSize: 10, search: 'an'
+      page: 1, pageSize: 20, search: 'an'
     }));
   });
 });

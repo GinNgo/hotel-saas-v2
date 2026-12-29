@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -116,11 +117,13 @@ public sealed class GetRefundRequestsQueryHandler : IRequestHandler<GetRefundReq
             else if (string.Equals(filterStatus, "Approved", StringComparison.OrdinalIgnoreCase))
             {
                 query = query.Where(p => p.Status == PaymentStatus.Pending &&
-                                         p.TransactionRef!.Contains("APPROVED"));
+                                         p.TransactionRef!.Contains("APPROVED") &&
+                                         !p.TransactionRef!.Contains("REJECTED"));
             }
             else if (string.Equals(filterStatus, "Completed", StringComparison.OrdinalIgnoreCase))
             {
-                query = query.Where(p => p.Status == PaymentStatus.Completed || p.Status == PaymentStatus.Refunded);
+                query = query.Where(p => (p.Status == PaymentStatus.Completed || p.Status == PaymentStatus.Refunded) &&
+                                         !p.TransactionRef!.Contains("REJECTED"));
             }
             else if (string.Equals(filterStatus, "Rejected", StringComparison.OrdinalIgnoreCase))
             {
@@ -129,6 +132,11 @@ public sealed class GetRefundRequestsQueryHandler : IRequestHandler<GetRefundReq
         }
 
         // Date filters
+        if (request.DateFrom > request.DateTo)
+        {
+            throw new BadRequestException("ERR_INVALID_DATE_RANGE", "Ngày bắt đầu không được sau ngày kết thúc.");
+        }
+
         if (request.DateFrom.HasValue)
         {
             var startUtc = request.DateFrom.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
@@ -141,22 +149,37 @@ public sealed class GetRefundRequestsQueryHandler : IRequestHandler<GetRefundReq
             query = query.Where(p => p.CreatedAtUtc <= endUtc);
         }
 
-        // Search term filter (Confirmation code or Guest Name)
+        // Notifications can supply a reservation id when no confirmation code is available.
         if (!string.IsNullOrWhiteSpace(request.SearchTerm))
         {
-            var term = request.SearchTerm.Trim().ToUpper();
-            query = query.Where(p => (p.Reservation != null && p.Reservation.ConfirmationCode.ToUpper().Contains(term)) ||
-                                     (p.Reservation != null && p.Reservation.GuestName.ToUpper().Contains(term)));
+            var term = request.SearchTerm.Trim().ToLowerInvariant();
+            var namePattern = ListQuery.NamePattern(term);
+            var hasReservationId = Guid.TryParse(term, out var reservationId);
+            query = query.Where(p =>
+                (hasReservationId && p.ReservationId == reservationId) ||
+                (p.Reservation != null &&
+                    (p.Reservation.ConfirmationCode.ToLower().Contains(term) ||
+                     p.Reservation.GuestName.ToLower().Contains(term) ||
+                     (namePattern != null && Regex.IsMatch(p.Reservation.GuestName.ToLower(), namePattern)))));
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
 
         var page = request.Page > 0 ? request.Page : 1;
-        var pageSize = request.PageSize > 0 && request.PageSize <= 100 ? request.PageSize : 20;
+        var pageSize = ListQuery.Size(request.PageSize);
 
-        var payments = await query
-            .OrderByDescending(p => p.CreatedAtUtc)
-            .Skip((page - 1) * pageSize)
+        var ordered = request.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "amount" => query.OrderField(p => p.Amount, request.SortDirection),
+            "guestname" => query.OrderField(p => p.Reservation != null ? p.Reservation.GuestName : "", request.SortDirection),
+            "confirmationcode" => query.OrderField(p => p.Reservation != null ? p.Reservation.ConfirmationCode : "", request.SortDirection),
+            "createdatutc" => query.OrderField(p => p.CreatedAtUtc, request.SortDirection),
+            _ => query.OrderByDescending(p => p.CreatedAtUtc)
+        };
+
+        var payments = await ordered
+            .ThenBy(p => p.Id)
+            .Skip(ListQuery.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
@@ -171,7 +194,8 @@ public sealed class GetRefundRequestsQueryHandler : IRequestHandler<GetRefundReq
         {
             paidAmounts = await _context.Payments
                 .AsNoTracking()
-                .Where(x => reservationIds.Contains(x.ReservationId) &&
+                .Where(x => x.TenantId == tenantId.Value && x.PropertyId == request.PropertyId &&
+                            reservationIds.Contains(x.ReservationId) &&
                             x.Status == PaymentStatus.Completed &&
                             (x.TransactionRef == null || !x.TransactionRef.Contains("REFUND")))
                 .GroupBy(x => x.ReservationId)

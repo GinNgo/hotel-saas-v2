@@ -265,6 +265,28 @@ describe('RefundApprovalComponent — Task Week 05 T01 (Decision D23 Verificatio
     expect(component.totalRefundAmount()).toBe(2600000);
   });
 
+  it('clears old rows and pending reads when switching branches during a filtered search', () => {
+    fixture.detectChanges();
+    const previous = new Subject<{ items: RefundRequestDto[]; totalCount: number }>();
+    mockPaymentService.getRefundRequests.mockReturnValueOnce(previous);
+    component.searchTerm = '  REF-BOOK-01  ';
+    component.list.setSort('amount', 'desc');
+    component.onFilterStatusChange('PendingApproval');
+    expect(mockPaymentService.getRefundRequests).toHaveBeenLastCalledWith(expect.objectContaining({
+      propertyId: 'prop-1', status: 'PendingApproval', searchTerm: 'REF-BOOK-01',
+      sortBy: 'amount', sortDirection: 'desc', page: 1
+    }));
+    mockPaymentService.getRefundRequests.mockReturnValueOnce(of({ items: [], totalCount: 0 }));
+    activePropertyIdSignal.set('prop-2');
+    fixture.detectChanges();
+    previous.next({ items: mockRefundItems, totalCount: 2 });
+    expect(mockPaymentService.getRefundRequests).toHaveBeenLastCalledWith(expect.objectContaining({
+      propertyId: 'prop-2', page: 1, status: undefined, searchTerm: undefined
+    }));
+    expect(component.items()).toEqual([]);
+    expect(component.totalCount()).toBe(0);
+  });
+
   it('2. should filter by status when status tab changes', () => {
     component.onFilterStatusChange('PendingApproval');
 

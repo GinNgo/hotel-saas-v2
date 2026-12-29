@@ -95,9 +95,11 @@ public sealed class RoomTypesController : ControllerBase
     /// <summary>
     /// Retrieves a paginated list of room types with optional keyword search.
     /// </summary>
-    /// <param name="search">Optional keyword search matching room type name or code.</param>
+    /// <param name="search">Optional keyword search matching room type name, code or description.</param>
     /// <param name="page">1-based page number (default: 1).</param>
-    /// <param name="pageSize">Number of items per page (default: 20).</param>
+    /// <param name="pageSize">Number of items per page (default: 10).</param>
+    /// <param name="sortBy">Optional sorting field.</param>
+    /// <param name="sortDirection">Ascending (asc) or descending (desc).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Paginated result of room types.</returns>
     /// <response code="200">List of room types returned successfully.</response>
@@ -107,10 +109,12 @@ public sealed class RoomTypesController : ControllerBase
     public async Task<IActionResult> GetList(
         [FromQuery] string? search,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default)
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
+        CancellationToken cancellationToken = default,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null)
     {
-        var result = await _mediator.Send(new GetRoomTypesQuery(search, page, pageSize), cancellationToken);
+        var result = await _mediator.Send(new GetRoomTypesQuery(search, page, pageSize, SortBy: sortBy, SortDirection: sortDirection), cancellationToken);
         return Ok(result);
     }
 

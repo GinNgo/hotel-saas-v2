@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { LocalListService } from '../../../../core/services/list-query.service';
+import { ListControlsComponent } from '../../../../shared/components/list-controls/list-controls.component';
+import { PaginationComponent } from '../../../../shared/components/pagination/pagination.component';
 import {
   SmartLockAccessLogDto,
   SmartLockDeviceDto,
@@ -18,7 +21,7 @@ import {
   selector: 'app-smart-lock-drawer',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, ListControlsComponent, PaginationComponent],
   template: `
     <section
       class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 space-y-5 shadow-2xs"
@@ -212,12 +215,14 @@ import {
         <!-- ACCESS LOG TABLE (MASKED PIN ONLY) -->
         <div class="space-y-2">
           <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">
-            Nhật ký truy cập (Chỉ hiển thị MaskedPin)
+            Nhật ký truy cập
           </h3>
 
           @if (accessLogs().length === 0) {
             <p class="text-xs text-slate-500 py-2">Chưa có sự kiện SmartLock nào.</p>
           } @else {
+            <p class="text-xs text-slate-500">Tìm trong {{ accessLogs().length }} sự kiện gần nhất của phòng. Mã PIN đã được che.</p>
+            <app-list-controls [list]="events" [live]="true" placeholder="Tìm sự kiện hoặc người thực hiện" />
             <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
               <table class="min-w-full text-xs text-left" data-testid="sl-access-log-table">
                 <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
@@ -229,17 +234,23 @@ import {
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
-                  @for (log of accessLogs(); track log.id) {
+                  @for (log of events.rows(); track log.id) {
                     <tr>
                       <td class="px-3 py-2 font-semibold">{{ log.action }}</td>
                       <td class="px-3 py-2 font-mono text-slate-900 dark:text-slate-100">{{ sanitizeMaskedPin(log.maskedPin) }}</td>
                       <td class="px-3 py-2">{{ log.actorName }}</td>
                       <td class="px-3 py-2 tabular-nums">{{ log.createdAtUtc }}</td>
                     </tr>
+                  } @empty {
+                    <tr><td colspan="4" class="px-3 py-4 text-center" role="status">Không có sự kiện phù hợp.</td></tr>
                   }
                 </tbody>
               </table>
             </div>
+            @if (events.count() > 10) {
+              <app-pagination [page]="events.current()" [totalCount]="events.count()" [pageSize]="events.pageSize()"
+                unitLabel="sự kiện" (pageChange)="events.page.set($event)" (pageSizeChange)="events.resize($event)" />
+            }
           }
         </div>
       }
@@ -251,6 +262,16 @@ export class SmartLockDrawerComponent {
   readonly roomNumber = input<string>('—');
   readonly device = input<SmartLockDeviceDto | null>(null);
   readonly accessLogs = input<readonly SmartLockAccessLogDto[]>([]);
+  readonly events = new LocalListService(
+    this.accessLogs,
+    [
+      { key: 'time', label: 'Thời gian', labelEn: 'Time', value: log => Date.parse(log.createdAtUtc) },
+      { key: 'action', label: 'Sự kiện', labelEn: 'Event', value: log => log.action },
+      { key: 'actor', label: 'Người thực hiện', labelEn: 'Actor', value: log => log.actorName }
+    ],
+    log => [log.action, log.actorName].join(' '),
+    () => this.roomId()
+  );
   readonly lastTestResult = input<SmartLockTestResultDto | null>(null);
   readonly loading = input<boolean>(false);
   readonly saving = input<boolean>(false);
@@ -269,6 +290,10 @@ export class SmartLockDrawerComponent {
   readonly isOnline = signal<boolean>(true);
 
   constructor() {
+    effect(() => {
+      this.roomId();
+      this.events.reset();
+    });
     effect(() => {
       const dev = this.device();
       if (!dev) return;

@@ -59,8 +59,10 @@ public sealed class PlatformOverviewController : ControllerBase
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
         [FromQuery] string? search = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken cancellationToken = default)
     {
         var query = new GetPlatformAuditLogsQuery(
@@ -74,7 +76,9 @@ public sealed class PlatformOverviewController : ControllerBase
             ToUtc: toUtc ?? to,
             Page: page,
             PageSize: pageSize,
-            Search: search);
+            Search: search,
+            SortBy: sortBy,
+            SortDirection: sortDirection);
 
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);

@@ -1,8 +1,10 @@
 using System;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Guest.DTOs;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
@@ -54,13 +56,32 @@ public sealed class GetGuestBookingsQueryHandler : IRequestHandler<GetGuestBooki
             .ThenBy(r => r.Id)
             .FirstOrDefault();
 
-        var skip = (long)(request.Page - 1) * request.PageSize;
-        var page = bookings.OrderByDescending(r => r.CreatedAtUtc)
-            .ThenByDescending(r => r.Id)
-            .Skip((int)Math.Min(skip, totals.TotalCount))
+        // Search affects the history page only. The featured stay and spending belong to the account.
+        var totalCount = totals.TotalCount;
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLowerInvariant();
+            var namePattern = ListQuery.NamePattern(term);
+            bookings = bookings.Where(r => r.ConfirmationCode.ToLower().Contains(term) ||
+                (r.Property != null && (r.Property.Name.ToLower().Contains(term) ||
+                    (namePattern != null && Regex.IsMatch(r.Property.Name.ToLower(), namePattern)))));
+            totalCount = await bookings.CountAsync(cancellationToken);
+        }
+
+        var ordered = request.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "confirmationcode" => bookings.OrderField(r => r.ConfirmationCode, request.SortDirection),
+            "propertyname" => bookings.OrderField(r => r.Property != null ? r.Property.Name : "", request.SortDirection),
+            "checkindate" => bookings.OrderField(r => r.CheckInDate, request.SortDirection),
+            "createdatutc" => bookings.OrderField(r => r.CreatedAtUtc, request.SortDirection),
+            "totalamount" => bookings.OrderField(r => r.TotalAmount, request.SortDirection),
+            _ => bookings.OrderByDescending(r => r.CreatedAtUtc)
+        };
+        var page = ordered.ThenByDescending(r => r.Id)
+            .Skip(Math.Min(ListQuery.Offset(request.Page, request.PageSize), totalCount))
             .Take(request.PageSize);
         var items = await ReadSummaries(page, userId, null, cancellationToken);
-        return new GuestPagedBookingsDto(items, totals.TotalCount, request.Page, request.PageSize,
+        return new GuestPagedBookingsDto(items, totalCount, request.Page, request.PageSize,
             active.Count, totals.NetPaidVnd, featured);
     }
 

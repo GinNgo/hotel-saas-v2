@@ -1,5 +1,6 @@
+import { ListQueryService, ListOptions } from './list-query.service';
 import { Injectable, inject, signal } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -7,8 +8,7 @@ import { PagedResult } from '../models/api-response.model';
 import { RoomDto, CreateRoomRequest, UpdateRoomRequest } from '../models/room.model';
 import { RoomStatus } from '../models/enums';
 
-export interface GetRoomsFilter {
-  search?: string;
+export interface GetRoomsFilter extends ListOptions {
   roomTypeId?: string;
   status?: RoomStatus | string;
   floor?: number;
@@ -57,13 +57,8 @@ export class RoomService {
   }
 
   getRooms(filter: GetRoomsFilter = {}): Observable<PagedResult<RoomDto>> {
-    let params = new HttpParams()
-      .set('page', (filter.page ?? 1).toString())
-      .set('pageSize', (filter.pageSize ?? 50).toString());
+    let params = ListQueryService.params(filter);
 
-    if (filter.search && filter.search.trim()) {
-      params = params.set('search', filter.search.trim());
-    }
     if (filter.roomTypeId) {
       params = params.set('roomTypeId', filter.roomTypeId);
     }

@@ -373,10 +373,25 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
     component.contracts.set(Array.from({ length: 21 }, (_, i) => ({
       ...sampleContracts[0], id: String(i), contractNumber: 'HD-' + i
     })));
-    component.pagination.page.set(2);
-    expect(component.pagination.items()).toHaveLength(1);
+    component.contractList.page.set(3);
+    expect(component.contractList.rows()).toHaveLength(1);
     component.searchKeyword.set('HD-20');
-    expect(component.pagination.page()).toBe(1);
-    expect(component.pagination.items()[0].id).toBe('20');
+    expect(component.contractList.current()).toBe(1);
+    expect(component.contractList.rows()[0].id).toBe('20');
+  });
+
+  it('matches accented plan names across all pages and orders numeric contract references naturally', () => {
+    component.contracts.set(['HD-10', 'HD-2'].map(contractNumber => ({
+      ...sampleContracts[0], contractNumber, planName: 'Nghỉ dưỡng', status: 'Draft'
+    })));
+    component.statusFilter.set('Draft');
+    component.searchKeyword.set('  NGHI   duong ');
+    component.toggleSort('contractNumber');
+    expect(component.contractList.rows().map(c => c.contractNumber)).toEqual(['HD-2', 'HD-10']);
+    component.statusFilter.set('Expired');
+    expect(component.contractList.count()).toBe(0);
+    component.resetFilters();
+    expect(component.contractList.count()).toBe(2);
+    expect(component.contractStatuses).toContain('PendingRenewal');
   });
 });

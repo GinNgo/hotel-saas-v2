@@ -181,9 +181,9 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
         }
 
         [Theory]
-        [InlineData(0, 20)]
+        [InlineData(0, 10)]
         [InlineData(100, 100)]
-        [InlineData(101, 20)]
+        [InlineData(101, 100)]
         public async Task History_CombinesFiltersBeforeCountingAndNormalizesInvalidPage(int size, int expectedSize)
         {
             var day = new DateOnly(2026, 12, 25);

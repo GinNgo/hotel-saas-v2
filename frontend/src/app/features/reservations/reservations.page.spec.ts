@@ -190,7 +190,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         items: [sampleReservationDto],
         totalCount: 1,
         page: 1,
-        pageSize: 20
+        pageSize: 10
       } as PagedResult<ReservationDto>)),
       getReservationById: vi.fn().mockReturnValue(of(sampleReservationDetailDto)),
       calculateQuote: vi.fn().mockReturnValue(of(sampleQuoteDto)),
@@ -433,6 +433,21 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     }
   });
 
+  it('sorts the complete result through the API and resets pagination', () => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    comp.goToPage(2);
+    comp.toggleSort('totalAmount');
+    expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 1, pageSize: 10, sortBy: 'totalAmount', sortDirection: 'asc'
+    }));
+    comp.toggleSort('totalAmount');
+    comp.goToPage(2);
+    expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 2, pageSize: 10, sortBy: 'totalAmount', sortDirection: 'desc'
+    }));
+  });
+
   it('1. should initialize and load reservations and room types', () => {
     const comp = createComponent();
     comp.ngOnInit();
@@ -440,7 +455,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     expect(comp).toBeTruthy();
     expect(mockReservationService.getReservations).toHaveBeenCalledWith(expect.objectContaining({
       page: 1,
-      pageSize: 20
+      pageSize: 10
     }));
     expect(mockRoomTypeService.getRoomTypes).toHaveBeenCalled();
     expect(comp.reservations().length).toBe(1);
@@ -481,8 +496,11 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       page: 2
     }));
 
-    comp.onPageSizeChange({ target: { value: '25' } } as any);
-    expect(comp.pageSize()).toBe(25);
+    comp.onPageSizeChange(20);
+    expect(comp.pageSize()).toBe(20);
+    expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, pageSize: 20 })
+    );
     expect(comp.currentPage()).toBe(1);
   });
 
@@ -2714,14 +2732,23 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         expect(dialog.querySelector('input[formControlName="amount"]')).toBeNull();
       });
 
-      it('sorts monetary amounts numerically and combines debounced searches with status changes', async () => {
+      it('requests amount sorting across pages and combines debounced searches with status changes', async () => {
         const small = { ...sampleReservationDto, id: 'res-002', confirmationCode: 'RES-B', totalAmount: 90000 };
         const { root, fill, click, update } = await render([sampleReservationDto, small]);
         vi.useFakeTimers();
+        mockReservationService.getReservations
+          .mockReturnValueOnce(of({ items: [small], totalCount: 21, page: 1, pageSize: 10 }))
+          .mockReturnValueOnce(of({ items: [sampleReservationDto], totalCount: 21, page: 1, pageSize: 10 }));
         click('Tổng tiền', 'thead');
+        expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({
+          page: 1, pageSize: 10, sortBy: 'totalAmount', sortDirection: 'asc'
+        }));
         const firstRow = () => root.querySelector('tbody tr')?.textContent;
         expect(firstRow()).toContain(small.confirmationCode);
         click('Tổng tiền', 'thead');
+        expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({
+          page: 1, sortBy: 'totalAmount', sortDirection: 'desc'
+        }));
         expect(firstRow()).toContain(sampleReservationDto.confirmationCode);
         fill('#reservationStatusFilter', String(ReservationStatus.Confirmed));
         mockReservationService.getReservations.mockClear();
@@ -2734,7 +2761,8 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         update();
         expect(mockReservationService.getReservations).toHaveBeenCalledTimes(1);
         expect(mockReservationService.getReservations).toHaveBeenCalledWith(expect.objectContaining({
-          propertyId: 'prop-123', search: 'RES-B', page: 1, status: ReservationStatus.Confirmed
+          propertyId: 'prop-123', search: 'RES-B', page: 1, status: ReservationStatus.Confirmed,
+          sortBy: 'totalAmount', sortDirection: 'desc'
         }));
         click('Làm mới', '');
         expect(mockReservationService.getReservations).toHaveBeenCalledTimes(2);
@@ -2831,14 +2859,33 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         expect(mockReservationService.checkOut).not.toHaveBeenCalled();
       });
 
+      it('cancels a pending search on reset and lets the same term be typed again', async () => {
+        const { page, fill } = await render();
+        vi.useFakeTimers();
+        mockReservationService.getReservations.mockClear();
+        fill('#reservationSearchInput', 'RES-B');
+        vi.advanceTimersByTime(300);
+        fill('#reservationSearchInput', 'OLD');
+        page.resetFilters();
+        vi.advanceTimersByTime(300);
+        expect(page.searchQuery()).toBe('');
+        expect(mockReservationService.getReservations).toHaveBeenCalledTimes(2);
+        fill('#reservationSearchInput', 'RES-B');
+        vi.advanceTimersByTime(300);
+        expect(mockReservationService.getReservations).toHaveBeenCalledTimes(3);
+        expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({
+          search: 'RES-B', page: 1
+        }));
+      });
+
       it('recovers a failed list load and preserves the latest page after a delayed search result', async () => {
         const previous = new Subject<PagedResult<ReservationDto>>();
         const { page, root, update, click } = await render();
         mockReservationService.getReservations
           .mockReturnValueOnce(throwError(() => ({ error: { message: 'Tạm ngưng tra cứu' } })))
-          .mockReturnValueOnce(of({ items: [sampleReservationDto], totalCount: 41, page: 1, pageSize: 20 }))
+          .mockReturnValueOnce(of({ items: [sampleReservationDto], totalCount: 21, page: 1, pageSize: 10 }))
           .mockReturnValueOnce(previous)
-          .mockReturnValueOnce(of({ items: [{ ...stay, confirmationCode: 'RES-THIRD' }], totalCount: 41, page: 3, pageSize: 20 }));
+          .mockReturnValueOnce(of({ items: [{ ...stay, confirmationCode: 'RES-THIRD' }], totalCount: 21, page: 3, pageSize: 10 }));
         click('Làm mới', '');
         expect(root.querySelector('[role="alert"]')?.textContent).toContain('Tạm ngưng tra cứu');
         click('Thử lại', '');
@@ -2847,7 +2894,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         page.goToPage(2);
         page.goToPage(3);
         previous.next({
-          items: [sampleReservationDto], totalCount: 41, page: 2, pageSize: 20,
+          items: [sampleReservationDto], totalCount: 21, page: 2, pageSize: 10,
           totalPages: 3, hasPreviousPage: true, hasNextPage: true
         });
         update();
@@ -2855,7 +2902,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         expect(root.textContent).toContain('RES-THIRD');
         expect(root.textContent).not.toContain(sampleReservationDto.confirmationCode);
         expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({
-          page: 3, pageSize: 20, propertyId: 'prop-123'
+          page: 3, pageSize: 10, propertyId: 'prop-123'
         }));
       });
 

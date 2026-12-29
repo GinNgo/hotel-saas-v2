@@ -4,6 +4,8 @@ import { I18nService } from '../../core/i18n/i18n.service';
 import { businessReference, methodCode, methodLabel, statusCode, statusLabel } from '../../core/utils/payment-display';
 import type { QuoteBreakdownItemDto as SaleLine } from '../../core/models/reservation.model';
 import { finalize as finishAdjustment } from 'rxjs';
+import { ListControlsComponent, ListSortHeaderComponent } from '../../shared/components/list-controls/list-controls.component';
+import { ListQueryService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -127,6 +129,8 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     TranslatePipe,
+    ListSortHeaderComponent,
+    ListControlsComponent,
     CommonModule,
     A11yModule,
     FormsModule,
@@ -223,6 +227,9 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
           [propertyName]="activePropertyName() || 'Chi nhánh hiện tại'"
           [activeShift]="activeCashierShift()"
           [history]="cashierShiftHistory()"
+          [historyList]="historyList" [historyCount]="historyCount()"
+          [historyError]="historyError()"
+          (historyChanged)="loadShiftHistory()"
           [loading]="isLoadingCashierShift()"
           [submitting]="isSubmittingCashierShift()"
           [canMutate]="canMutateCashierShift() && !isSubmittingPayment()"
@@ -1377,6 +1384,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
           </div>
 
           <!-- Loading State for Payments -->
+          <app-list-controls [list]="list" placeholder="Tìm mã giao dịch, mã đơn, khách" (changed)="loadPayments()" />
           @if (isLoadingPayments()) {
             <div class="space-y-2 py-6 animate-pulse motion-reduce:animate-none">
               @for (i of [1, 2, 3, 4, 5]; track i) {
@@ -1472,11 +1480,11 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                   <tr>
                     <th class="py-3 px-3.5">Mã Giao Dịch</th>
                     <th class="py-3 px-3.5">Đơn Đặt Phòng</th>
-                    <th class="py-3 px-3.5">Số Tiền</th>
-                    <th class="py-3 px-3.5">Phương Thức</th>
-                    <th class="py-3 px-3.5">Trạng Thái</th>
-                    <th class="py-3 px-3.5">Mã Tham Chiếu</th>
-                    <th class="py-3 px-3.5">Thời Gian Tạo (UTC / Giờ VN)</th>
+                    <th [appListSort]="list" field="amount" (changed)="loadPayments()" class="py-0 px-3.5">Số Tiền</th>
+                    <th [appListSort]="list" field="method" (changed)="loadPayments()" class="py-0 px-3.5">Phương Thức</th>
+                    <th [appListSort]="list" field="status" (changed)="loadPayments()" class="py-0 px-3.5">Trạng Thái</th>
+                    <th [appListSort]="list" field="transactionRef" (changed)="loadPayments()" class="py-0 px-3.5">Mã Tham Chiếu</th>
+                    <th [appListSort]="list" field="createdAtUtc" (changed)="loadPayments()" class="py-0 px-3.5">Thời Gian Tạo (UTC / Giờ VN)</th>
                     <th class="py-3 px-3.5">Ghi Chú</th>
                   </tr>
                 </thead>
@@ -1563,7 +1571,6 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
               [page]="currentPage()"
               [pageSize]="pageSize()"
               [totalCount]="totalCount()"
-              [pageSizeOptions]="[10, 20, 50]"
               (pageChange)="onPageChange($event)"
               (pageSizeChange)="onPageSizeChange($event)"
             />
@@ -1751,6 +1758,14 @@ export class PaymentsPage implements OnInit, OnDestroy {
   // Live Cashier Shift State (Week 9)
   readonly activeCashierShift = signal<CashierShiftDto | null>(null);
   readonly cashierShiftHistory = signal<CashierShiftDto[]>([]);
+  readonly historyList = new ListQueryService([
+    { key: 'openedAtUtc', label: 'Mở ca' },
+    { key: 'cashierName', label: 'Thu ngân' },
+    { key: 'shiftCode', label: 'Mã ca' },
+    { key: 'varianceVnd', label: 'Chênh lệch' },
+  ]);
+  readonly historyCount = signal(0);
+  readonly historyError = signal<string | null>(null);
   readonly isLoadingCashierShift = signal<boolean>(false);
   readonly isSubmittingCashierShift = signal<boolean>(false);
   readonly cashierShiftError = signal<string | null>(null);
@@ -1803,8 +1818,15 @@ export class PaymentsPage implements OnInit, OnDestroy {
   filterDateToObj: Date | null = null;
   filterMethod: number | null = null;
   filterStatus: number | null = null;
-  readonly currentPage = signal<number>(1);
-  readonly pageSize = signal<number>(10);
+  readonly list = new ListQueryService([
+    { key: 'createdAtUtc', label: 'Ngày tạo' },
+    { key: 'transactionRef', label: 'Mã tham chiếu' },
+    { key: 'amount', label: 'Số tiền' },
+    { key: 'method', label: 'Phương thức' },
+    { key: 'status', label: 'Trạng thái' },
+  ]);
+  readonly currentPage = this.list.page;
+  readonly pageSize = this.list.pageSize;
   readonly totalCount = signal<number>(0);
   readonly payments = signal<PaymentDto[]>([]);
   readonly isLoadingPayments = signal<boolean>(false);
@@ -2101,6 +2123,8 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.resetCashierVietQrState();
     this.cashierShiftRequestId++;
     this.activeCashierShift.set(null);
+    this.historyList.page.set(1);
+    this.historyCount.set(0);
     this.cashierShiftHistory.set([]);
     this.isLoadingCashierShift.set(false);
     this.isSubmittingCashierShift.set(false);
@@ -2163,7 +2187,8 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.paymentsError.set(null);
     this.shiftReportError.set(null);
     this.isLoadingShiftReport.set(false);
-    this.currentPage.set(1);
+    this.list.setSearch('');
+    this.refundSearchCode.set(null);
     this.adjustingLine.set(null);
     this.folio.set(null);
     this.folioError.set(null);
@@ -2177,6 +2202,9 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.resetCashierVietQrState();
     this.cashierShiftRequestId++;
     this.activeCashierShift.set(null);
+    this.historyList.setSearch('');
+    this.historyCount.set(0);
+    this.historyError.set(null);
     this.cashierShiftHistory.set([]);
     this.cashierShiftUnavailable.set(true);
     this.cashierShiftError.set(null);
@@ -2226,6 +2254,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.cashierShiftRequestId++;
     this.activeCashierShift.set(null);
     this.cashierShiftHistory.set([]);
+    this.historyCount.set(0);
     this.isLoadingCashierShift.set(false);
     this.isSubmittingCashierShift.set(false);
     this.cashierShiftUnavailable.set(true);
@@ -2271,13 +2300,31 @@ export class PaymentsPage implements OnInit, OnDestroy {
       }
     });
 
-    if (!isCurrent()) return;
-    this.cashierShiftHistorySub = shiftService.getHistory(1, 20).subscribe({
+    if (isCurrent()) this.loadShiftHistory();
+  }
+
+  loadShiftHistory(): void {
+    const shiftService = this.resolveCashierShiftService();
+    const propId = this.activePropertyId();
+    if (!shiftService || !propId || !this.isCurrentCashierProperty(propId)) return;
+    this.historyError.set(null);
+    const reqId = this.cashierShiftRequestId;
+    this.cashierShiftHistorySub?.unsubscribe();
+    this.cashierShiftHistorySub = shiftService.getHistory(
+      this.historyList.page(), this.historyList.pageSize(), this.historyList.options()
+    ).subscribe({
       next: (res) => {
-        if (isCurrent()) this.cashierShiftHistory.set((res.items ?? []).filter(item => item.propertyId === propId));
+        if (reqId !== this.cashierShiftRequestId || !this.isCurrentCashierProperty(propId)) return;
+        const items = (res.items ?? []).filter(item => item.propertyId === propId);
+        this.cashierShiftHistory.set(items);
+        this.historyCount.set(items.length === res.items?.length ? res.totalCount ?? items.length : items.length);
       },
       error: () => {
         // History is supplementary. Its failure never invalidates the current drawer.
+        if (reqId !== this.cashierShiftRequestId || !this.isCurrentCashierProperty(propId)) return;
+        this.historyCount.set(0);
+        this.cashierShiftHistory.set([]);
+        this.historyError.set('Không thể tải lịch sử ca thu ngân.');
       }
     });
   }
@@ -2557,13 +2604,19 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
     this.cancelPaymentsSubscription();
     const currentReqId = ++this.paymentsRequestId;
+    if (this.filterDateFrom && this.filterDateTo && this.filterDateFrom > this.filterDateTo) {
+      this.payments.set([]);
+      this.totalCount.set(0);
+      this.isLoadingPayments.set(false);
+      this.paymentsError.set('Ngày bắt đầu không được sau ngày kết thúc.');
+      return;
+    }
     this.isLoadingPayments.set(true);
     this.paymentsError.set(null);
 
     const filter: GetPaymentsFilter = {
       propertyId: propId,
-      page: this.currentPage(),
-      pageSize: this.pageSize()
+      ...this.list.params()
     };
 
     if (this.filterDateFrom) filter.dateFrom = this.filterDateFrom;
@@ -2631,9 +2684,10 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.filterDateTo = '';
     this.filterDateFromObj = null;
     this.filterDateToObj = null;
+    this.list.setSearch('');
     this.filterMethod = null;
     this.filterStatus = null;
-    this.currentPage.set(1);
+    this.list.setSort(null);
     this.loadPayments();
   }
 
@@ -2647,8 +2701,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
   /** P-3: Handle page size change from shared PaginationComponent */
   onPageSizeChange(newSize: number): void {
     if (this.isAccessDenied()) return;
-    this.pageSize.set(newSize);
-    this.currentPage.set(1);
+    this.list.resize(newSize);
     this.loadPayments();
   }
 

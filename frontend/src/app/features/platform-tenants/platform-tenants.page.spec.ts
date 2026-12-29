@@ -147,14 +147,32 @@ describe('PlatformTenantsPage', () => {
     page.platformGrants.set(Array.from({ length: 22 }, (_, i) => ({
       id: String(i), tenantName: 'Hotel ' + i, expiresAtUtc: '2026-10-01'
     } as SupportAccessGrantDto)));
-    page.pagination.page.set(2);
-    page.grantsPagination.page.set(2);
-    expect(page.pagination.items()).toHaveLength(1);
-    expect(page.grantsPagination.items()).toHaveLength(2);
+    page.tenantList.page.set(3);
+    page.grantList.page.set(3);
+    expect(page.tenantList.rows()).toHaveLength(1);
+    expect(page.grantList.rows()).toHaveLength(2);
     page.searchKeyword.set('Hotel 20');
-    expect(page.pagination.page()).toBe(1);
-    expect(page.grantsPagination.page()).toBe(2);
+    expect(page.tenantList.current()).toBe(1);
+    expect(page.grantList.current()).toBe(3);
     page.toggleGrantSort('tenantName');
-    expect(page.grantsPagination.page()).toBe(1);
+    expect(page.grantList.current()).toBe(1);
+  });
+
+  it('combines support status, scope and accent-insensitive search independently of the partner filter', () => {
+    page.platformGrants.set([
+      { id: '1', tenantName: 'Đà Lạt', status: 'ACTIVE', scope: 'READ_ONLY', reason: 'Kiểm tra' },
+      { id: '2', tenantName: 'Đà Lạt', status: 'EXPIRED', scope: 'READ_ONLY', reason: 'Kiểm tra' },
+      { id: '3', tenantName: 'Đà Lạt', status: 'ACTIVE', scope: 'DIAGNOSTIC', reason: 'Kiểm tra' }
+    ] as SupportAccessGrantDto[]);
+    page.searchKeyword.set('Bien');
+    page.grantStatus.set('ACTIVE');
+    page.grantScope.set('READ_ONLY');
+    page.grantSearch.set(' kiem   tra ');
+    expect(page.grantList.rows().map(g => g.id)).toEqual(['1']);
+    page.grantSearch.set('khác');
+    expect(page.grantList.count()).toBe(0);
+    page.resetGrantFilters();
+    expect(page.grantList.count()).toBe(3);
+    expect(page.tenantList.rows().map(t => t.id)).toEqual(['1']);
   });
 });

@@ -115,6 +115,36 @@ describe('SmartLockDrawerComponent (UI Prototype — Presentational)', () => {
     expect(tableText).not.toContain('588770');
   });
 
+  it('pages by room, searches only the event and actor, and never matches a PIN', async () => {
+    const fixture = await createComponent();
+    fixture.componentRef.setInput('device', DEVICE_FIXTURE);
+    fixture.componentRef.setInput('accessLogs', Array.from({ length: 12 }, (_, index) => ({
+      id: String(index), roomId: 'room-101', action: 'Regenerated', maskedPin: '****54',
+      actorName: index === 11 ? 'Đỗ An' : 'Hà', createdAtUtc: new Date(2026, 0, index + 1).toISOString()
+    })));
+    fixture.detectChanges();
+    const { events } = fixture.componentInstance;
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelectorAll('tbody tr')).toHaveLength(10);
+    events.page.set(2);
+    expect(events.rows()).toHaveLength(2);
+    events.search.set('do an');
+    expect(events.current()).toBe(1);
+    expect(events.rows().map(item => item.id)).toEqual(['11']);
+    events.search.set('54');
+    expect(events.count()).toBe(0);
+    events.search.set('');
+    events.setSort('time', 'desc');
+    expect(events.rows()[0].id).toBe('11');
+    events.search.set('regenerated');
+    fixture.componentRef.setInput('roomId', 'room-102');
+    fixture.componentRef.setInput('accessLogs', []);
+    fixture.detectChanges();
+    expect(events.search()).toBe('');
+    expect(events.sortBy()).toBeNull();
+    expect(element.querySelector('[data-testid="sl-access-log-table"]')).toBeNull();
+  });
+
   it('blocks controls when canManage is false', async () => {
     const fixture = await createComponent();
     fixture.componentRef.setInput('canManage', false);

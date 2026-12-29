@@ -48,14 +48,20 @@ public sealed class CashierShiftsController : ControllerBase
     [ProducesResponseType(typeof(ApiResponse<CashierShiftHistoryResponse>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetHistory(
         [FromQuery] int pageNumber = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default)
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
+        CancellationToken cancellationToken = default,
+        [FromQuery] string? search = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null)
     {
         var result = await _mediator.Send(
             new GetCashierShiftHistoryQuery
             {
                 PageNumber = pageNumber,
-                PageSize = pageSize
+                PageSize = pageSize,
+                Search = search,
+                SortBy = sortBy,
+                SortDirection = sortDirection
             },
             cancellationToken);
         return Ok(ApiResponse.Ok(result));

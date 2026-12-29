@@ -24,7 +24,7 @@ import { AdminContractsService } from '../../core/services/admin-contracts.servi
 import { AdminPlansService } from '../../core/services/admin-plans.service';
 import { PlatformGovernanceService } from '../../core/services/platform-governance.service';
 import { AlertService } from '../../core/services/alert.service';
-import { localPagination } from '../../shared/components/pagination/local-pagination';
+import { listText, LocalListService } from '../../core/services/list-query.service';
 import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { BusinessDatePipe } from '../../shared/pipes/business-date.pipe';
@@ -41,7 +41,16 @@ import {
 import { AdminSubscriptionPlanDto } from '../../core/models/admin-plan.model';
 import { TranslatePipe } from '../../core/i18n';
 
-type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contractValue' | 'status';
+const CONTRACT_COLUMNS = [
+  { field: 'contractNumber', label: 'Số hợp đồng' },
+  { field: 'tenantName', label: 'Đối tác khách sạn' },
+  { field: 'planName', label: 'Gói & loại HĐ' },
+  { field: 'startDate', label: 'Ngày bắt đầu' },
+  { field: 'contractValue', label: 'Giá trị (VND)' },
+  { field: 'status', label: 'Trạng thái' }
+] as const;
+type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
+const collator = new Intl.Collator('vi', { numeric: true, sensitivity: 'accent' });
 
 @Component({
   selector: 'app-admin-contracts-page',
@@ -120,21 +129,21 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
       </div>
 
       <!-- Search & Filters -->
-      <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <div class="relative w-full sm:w-80">
+      <div class="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <div class="relative min-w-0">
           <label for="contract-search-input" class="sr-only">Tìm kiếm hợp đồng</label>
           <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm" aria-hidden="true"></i>
           <input
             id="contract-search-input"
-            type="text"
+            type="search"
             [ngModel]="searchKeyword()"
             (ngModelChange)="searchKeyword.set($event)"
-            placeholder="Tìm theo số hợp đồng, tên khách sạn, người đại diện..."
+            placeholder="Số hợp đồng, đối tác, đại diện, gói…"
             class="w-full min-h-11 pl-10 pr-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           />
         </div>
 
-        <div class="flex items-center gap-2 self-end sm:self-auto">
+        <div class="grid gap-2">
           <select
             aria-label="Lọc theo trạng thái hợp đồng"
             [ngModel]="statusFilter()"
@@ -142,12 +151,29 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
             class="min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <option value="ALL">Tất cả trạng thái</option>
-            <option value="Active">Hiệu lực (Active)</option>
-            <option value="PendingSignature">Chờ ký số</option>
-            <option value="Draft">Bản nháp</option>
-            <option value="Expired">Hết hạn</option>
-            <option value="Terminated">Đã chấm dứt</option>
+            @for (status of contractStatuses; track status) {
+              <option [value]="status">{{ statusLabels[status] }}</option>
+            }
           </select>
+        </div>
+        <div class="flex items-center gap-2 md:hidden">
+          <select aria-label="Sắp xếp hợp đồng" [ngModel]="sortField()" (ngModelChange)="toggleSort($event)"
+            class="flex-1 min-w-0 min-h-11 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-sm">
+            @for (column of contractColumns; track column.field) {
+              <option [value]="column.field">{{ column.label }}</option>
+            }
+          </select>
+          <button type="button" (click)="toggleSort(sortField())"
+            class="inline-flex items-center justify-center gap-1.5 px-2 min-h-11 rounded-xl border border-[var(--border-strong)] text-sm">
+            <i class="pi" [class]="sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down'" aria-hidden="true"></i>
+            {{ sortDirection() === 'asc' ? 'Tăng dần' : 'Giảm dần' }}
+          </button>
+        </div>
+        <div class="flex items-center justify-between gap-2 md:col-span-2 text-sm">
+          <span role="status">{{ sortedContracts().length }} / {{ contracts().length }} hợp đồng</span>
+          @if (statusFilter() !== 'ALL' || searchKeyword().trim()) {
+            <button type="button" class="min-h-11 px-3 font-semibold text-[var(--brand-primary)]" (click)="resetFilters()">{{ 'common.clear' | t }}</button>
+          }
         </div>
       </div>
 
@@ -155,7 +181,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs overflow-hidden">
         <!-- Mobile Stacked Cards (<768px) -->
         <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-          @for (c of pagination.items(); track c.id) {
+          @for (c of contractList.rows(); track c.id) {
             <article class="p-4 space-y-2.5 text-xs">
               <div class="flex items-start justify-between gap-2">
                 <div>
@@ -174,7 +200,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                 </span>
               </div>
               <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-                <span class="font-semibold">{{ c.status === 'Active' ? 'Có hiệu lực' : c.status === 'PendingSignature' ? 'Chờ ký số' : c.status }}</span>
+                  <span class="font-semibold">{{ statusLabels[c.status] || c.status }}</span>
                 <div class="flex items-center gap-1.5">
                   <a
                     [href]="'/print/contract/' + c.id"
@@ -221,42 +247,21 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
           <table class="w-full text-left text-sm text-slate-600 dark:text-slate-300">
             <thead class="bg-slate-50/80 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
               <tr>
-                <th scope="col" class="py-3.5 px-4" [attr.aria-sort]="getAriaSort('contractNumber')">
-                  <button type="button" (click)="toggleSort('contractNumber')" class="inline-flex items-center gap-1 font-semibold uppercase cursor-pointer">
-                    <span>Số Hợp Đồng</span>
-                    <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
-                  </button>
-                </th>
-                <th scope="col" class="py-3.5 px-4" [attr.aria-sort]="getAriaSort('tenantName')">
-                  <button type="button" (click)="toggleSort('tenantName')" class="inline-flex items-center gap-1 font-semibold uppercase cursor-pointer">
-                    <span>Đối Tác Khách Sạn</span>
-                    <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
-                  </button>
-                </th>
-                <th scope="col" class="py-3.5 px-4">Gói &amp; Loại HĐ</th>
-                <th scope="col" class="py-3.5 px-4" [attr.aria-sort]="getAriaSort('startDate')">
-                  <button type="button" (click)="toggleSort('startDate')" class="inline-flex items-center gap-1 font-semibold uppercase cursor-pointer">
-                    <span>Thời Hạn</span>
-                    <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
-                  </button>
-                </th>
-                <th scope="col" class="py-3.5 px-4 text-right" [attr.aria-sort]="getAriaSort('contractValue')">
-                  <button type="button" (click)="toggleSort('contractValue')" class="inline-flex items-center gap-1 font-semibold uppercase cursor-pointer">
-                    <span>Giá Trị (VND)</span>
-                    <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
-                  </button>
-                </th>
-                <th scope="col" class="py-3.5 px-4" [attr.aria-sort]="getAriaSort('status')">
-                  <button type="button" (click)="toggleSort('status')" class="inline-flex items-center gap-1 font-semibold uppercase cursor-pointer">
-                    <span>Trạng Thái</span>
-                    <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
-                  </button>
-                </th>
+                  @for (col of contractColumns; track col.field) {
+                    <th scope="col" class="px-3 py-1" [attr.aria-sort]="getAriaSort(col.field)">
+                      <button type="button" (click)="toggleSort(col.field)"
+                          class="inline-flex items-center gap-1 min-h-11 font-semibold uppercase cursor-pointer">
+                        {{ col.label }}
+                        <i aria-hidden="true" [class]="sortField() !== col.field ? 'pi pi-sort-alt'
+                          : sortDirection() === 'asc' ? 'pi pi-sort-amount-up-alt' : 'pi pi-sort-amount-down'"></i>
+                      </button>
+                    </th>
+                  }
                 <th scope="col" class="py-3.5 px-4 text-right">Thao Tác</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-              @for (c of pagination.items(); track c.id) {
+              @for (c of contractList.rows(); track c.id) {
                 <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/50 transition-colors">
                   <td class="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {{ c.contractNumber }}
@@ -302,7 +307,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                       }
                       @default {
                         <span class="inline-flex items-center px-2 py-0.5 rounded text-xs text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800">
-                          {{ c.status }}
+                          {{ statusLabels[c.status] || c.status }}
                         </span>
                       }
                     }
@@ -357,10 +362,10 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
             </tbody>
           </table>
         </div>
-        @if (pagination.total() > 10) {
+        @if (contractList.count() > 10) {
           <app-pagination
-            [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
-            (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
+            [totalCount]="contractList.count()" [page]="contractList.current()" [pageSize]="contractList.pageSize()"
+            (pageChange)="contractList.page.set($event)" (pageSizeChange)="contractList.resize($event)"
             unitLabel="hợp đồng" />
         }
       </div>
@@ -568,6 +573,7 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   // Filters & Sort
   readonly searchKeyword = signal('');
   readonly statusFilter = signal('ALL');
+  readonly contractColumns = CONTRACT_COLUMNS;
   readonly sortField = signal<ContractSortField>('contractNumber');
   readonly sortDirection = signal<'asc' | 'desc'>('desc');
 
@@ -614,20 +620,33 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       .reduce((sum, c) => sum + (c.contractValue || 0), 0)
   );
 
+  readonly statusLabels: Record<string, string> = {
+    Active: 'Có hiệu lực',
+    PendingSignature: 'Chờ ký số',
+    Draft: 'Bản nháp',
+    PendingRenewal: 'Chờ gia hạn',
+    Expired: 'Hết hạn',
+    Terminated: 'Đã chấm dứt'
+  };
+  readonly contractStatuses = Object.keys(this.statusLabels);
+
+  resetFilters(): void {
+    this.searchKeyword.set('');
+    this.statusFilter.set('ALL');
+  }
+
   readonly filteredContracts = computed(() => {
     let list = this.contracts();
     const filter = this.statusFilter();
     if (filter !== 'ALL') {
       list = list.filter(c => c.status === filter);
     }
-    const kw = this.searchKeyword().trim().toLowerCase();
+    const kw = listText(this.searchKeyword());
     if (kw) {
-      list = list.filter(
-        c =>
-          c.contractNumber?.toLowerCase().includes(kw) ||
-          c.tenantName?.toLowerCase().includes(kw) ||
-          c.representativeName?.toLowerCase().includes(kw)
-      );
+      list = list.filter(c => [
+        c.contractNumber, c.tenantCode, c.tenantName, c.planName, c.planCode, c.contractType,
+        c.representativeName, c.representativePhone, c.representativeEmail
+      ].some(value => value && listText(value).includes(kw)));
     }
     return list;
   });
@@ -640,11 +659,14 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       if (field === 'contractValue') {
         return ((a.contractValue ?? 0) - (b.contractValue ?? 0)) * dir;
       }
-      return String(a[field] ?? '').localeCompare(String(b[field] ?? ''), 'vi') * dir;
+      if (field === 'status') {
+        return collator.compare(this.statusLabels[a.status] || a.status, this.statusLabels[b.status] || b.status) * dir;
+      }
+      return collator.compare(a[field] ?? '', b[field] ?? '') * dir;
     });
   });
-  readonly pagination = localPagination(this.sortedContracts, () =>
-    JSON.stringify([this.searchKeyword(), this.statusFilter(), this.sortField(), this.sortDirection()]));
+  readonly contractList = new LocalListService(this.sortedContracts, [],
+    undefined, () => [this.searchKeyword(), this.statusFilter(), this.sortField(), this.sortDirection()]);
 
   @HostListener('document:keydown.escape', ['$event'])
   onEscapeKey(event?: Event): void {

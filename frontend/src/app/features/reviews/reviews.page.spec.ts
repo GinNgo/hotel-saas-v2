@@ -91,4 +91,36 @@ describe('ReviewsPage rating states', () => {
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(host.querySelector('app-empty-state')).not.toBeNull();
   });
+
+  it('applies the draft search before paging and preserves explicit false filters and order', () => {
+    const page = fixture.componentInstance;
+    page.onReplyFilterChange('unanswered');
+    page.onVisibilityFilterChange('hidden');
+    page.onRatingSelectChange('2');
+    page.list.setSort('rating', 'desc');
+    page.searchKeyword.set('  Hoi An  ');
+    page.onPageChange(4);
+    expect(getReviews).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 1, rating: 2, hasReply: false, isPublished: false, search: 'Hoi An',
+      sortBy: 'rating', sortDirection: 'desc',
+    }));
+    page.onPageChange(2);
+    expect(getReviews).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }));
+    page.resetFilters();
+    const last = getReviews.mock.calls.at(-1)![0];
+    expect(last).toMatchObject({ page: 1, propertyId: null, rating: null, hasReply: null, isPublished: null });
+    expect(last?.search).toBeUndefined();
+  });
+
+  it('uses the last valid page after the last matching review leaves a filter', () => {
+    const page = fixture.componentInstance;
+    page.onReplyFilterChange('unanswered');
+    page.onPageChange(3);
+    responses.next({ ...empty, page: 3, pageSize: 10, totalCount: 20 });
+    expect(getReviews).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2, hasReply: false }));
+    expect(page.loading()).toBe(true);
+    responses.next({ ...empty, page: 2, pageSize: 10 });
+    expect(page.page()).toBe(1);
+    expect(page.loading()).toBe(false);
+  });
 });

@@ -13,8 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
-import { localPagination } from '../../shared/components/pagination/local-pagination';
-import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { AdminList, AdminListControlsComponent, ListHeadersComponent } from '../admin-list-controls';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { StatCardComponent } from '../../shared/components/stat-card/stat-card.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
@@ -26,7 +25,7 @@ import {
   SystemBannerService
 } from '../../core/services/system-banner.service';
 import { AlertService } from '../../core/services/alert.service';
-import { TranslatePipe } from '../../core/i18n';
+import { I18nService, TranslatePipe } from '../../core/i18n';
 
 @Component({
   selector: 'app-admin-banners-page',
@@ -35,7 +34,7 @@ import { TranslatePipe } from '../../core/i18n';
     CommonModule,
     FormsModule,
     A11yModule,
-    PaginationComponent,
+    AdminListControlsComponent, ListHeadersComponent,
     PageHeaderComponent,
     StatCardComponent,
     StatusBadgeComponent,
@@ -97,10 +96,16 @@ import { TranslatePipe } from '../../core/i18n';
           />
         </div>
       } @else {
+        <app-admin-list-controls [controls]="list"
+          [placeholder]="vi() ? 'Tìm tiêu đề, mã gói, liên kết' : 'Search title, plan code, link'" />
+        @if (list.rows().length === 0) {
+          <app-empty-state [title]="'common.noResults' | t" description=""
+            [actionLabel]="'common.clear' | t" (actionClick)="list.reset()" />
+        } @else {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 overflow-hidden shadow-2xs">
           <!-- Mobile Stacked Cards (<768px) -->
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            @for (b of pagination.items(); track b.id) {
+            @for (b of list.rows(); track b.id) {
               <article class="p-4 space-y-3 text-xs">
                 <div class="flex items-start gap-3">
                   <img
@@ -154,16 +159,12 @@ import { TranslatePipe } from '../../core/i18n';
           <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-left text-sm text-slate-600 dark:text-slate-300">
               <thead class="bg-slate-50 dark:bg-slate-800 text-xs font-bold uppercase text-slate-500 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
-                <tr>
-                  <th scope="col" class="py-3.5 px-4">{{ 'adminBanners.bannerTitle' | t }}</th>
-                  <th scope="col" class="py-3.5 px-4">{{ 'adminBanners.targetScope' | t }}</th>
-                  <th scope="col" class="py-3.5 px-4">Hiệu lực (UTC+7)</th>
-                  <th scope="col" class="py-3.5 px-4">{{ 'common.status' | t }}</th>
+                <tr [appListHeaders]="list">
                   <th scope="col" class="py-3.5 px-4 text-right">{{ 'common.actions' | t }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                @for (b of pagination.items(); track b.id) {
+                @for (b of list.rows(); track b.id) {
                   <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                     <td class="py-3.5 px-4">
                       <div class="flex items-center gap-3">
@@ -189,8 +190,10 @@ import { TranslatePipe } from '../../core/i18n';
                       </span>
                     </td>
                     <td class="py-3.5 px-4 text-xs whitespace-nowrap font-mono tabular-nums">
-                      <div>Từ: {{ b.validFromUtc ? (b.validFromUtc | businessDateTime) : 'Ngay lập tức' }}</div>
-                      <div class="text-slate-500 dark:text-slate-400">Đến: {{ b.validToUtc ? (b.validToUtc | businessDateTime) : 'Không giới hạn' }}</div>
+                    {{ b.validFromUtc ? (b.validFromUtc | businessDateTime) : 'Ngay lập tức' }}
+                  </td>
+                  <td class="py-3.5 px-4 text-xs whitespace-nowrap font-mono tabular-nums">
+                    {{ b.validToUtc ? (b.validToUtc | businessDateTime) : 'Không giới hạn' }}
                     </td>
                     <td class="py-3.5 px-4">
                       <app-status-badge [status]="b.isActive" type="boolean" />
@@ -227,13 +230,8 @@ import { TranslatePipe } from '../../core/i18n';
               </tbody>
             </table>
           </div>
-          @if (pagination.total() > 10) {
-            <app-pagination
-              [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
-              (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
-              unitLabel="banner" />
-          }
-        </div>
+          </div>
+        }
       }
     </div>
 
@@ -371,7 +369,14 @@ export class AdminBannersPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly banners = signal<SystemBannerDto[]>([]);
-  readonly pagination = localPagination(this.banners);
+  readonly vi = inject(I18nService).isVietnamese;
+  readonly list = new AdminList<SystemBannerDto>(this.banners, [
+    { key: 'title', label: 'adminBanners.bannerTitle', value: b => b.title },
+    { key: 'targetPlanCode', label: 'adminBanners.targetScope', value: b => b.targetPlanCode || '' },
+    { key: 'validFromUtc', label: 'adminBanners.startAt', value: b => b.validFromUtc ? Date.parse(b.validFromUtc) : -Infinity },
+    { key: 'validToUtc', label: 'adminBanners.endAt', value: b => b.validToUtc ? Date.parse(b.validToUtc) : Infinity },
+    { key: 'isActive', label: 'common.status', value: b => b.isActive ? 0 : 1 },
+  ], b => [b.title, b.targetPlanCode, b.targetUrl].join(' '));
   readonly isLoading = signal(false);
   readonly isSaving = signal(false);
   readonly confirming = signal(false);

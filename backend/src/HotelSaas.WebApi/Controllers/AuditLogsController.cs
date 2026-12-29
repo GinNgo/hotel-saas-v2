@@ -31,7 +31,7 @@ public sealed class AuditLogsController : ControllerBase
     }
 
     /// <summary>
-    /// Retrieves a paginated, newest-first list of audit logs filtered by date range, user, action, entity, and branch.
+    /// Retrieves a paginated, sortable list of audit logs filtered by date range, user, action, entity, and branch.
     /// </summary>
     /// <param name="propertyId">Optional branch filter. Required or auto-bound for branch-scoped Managers.</param>
     /// <param name="userId">Optional filter by actor UserId.</param>
@@ -43,8 +43,10 @@ public sealed class AuditLogsController : ControllerBase
     /// <param name="from">Optional alias for fromUtc.</param>
     /// <param name="to">Optional alias for toUtc.</param>
     /// <param name="page">1-based page number (default: 1).</param>
-    /// <param name="pageSize">Items per page (default: 20, max: 100).</param>
+    /// <param name="pageSize">Items per page (default: 10, max: 100).</param>
     /// <param name="search">Optional free-text keyword filter across action, entity name, entity ID, sanitized change values, or IP address.</param>
+    /// <param name="sortBy">createdAtUtc, userFullName, propertyName, action, or entityName.</param>
+    /// <param name="sortDirection">asc or desc (default newest first).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     [HttpGet]
     [RequirePermission("AUDIT_LOGS", PermissionAction.Read)]
@@ -63,8 +65,10 @@ public sealed class AuditLogsController : ControllerBase
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
         [FromQuery] string? search = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken cancellationToken = default)
     {
         var query = new GetAuditLogsQuery(
@@ -77,7 +81,9 @@ public sealed class AuditLogsController : ControllerBase
             ToUtc: toUtc ?? to,
             Page: page,
             PageSize: pageSize,
-            Search: search);
+            Search: search,
+            SortBy: sortBy,
+            SortDirection: sortDirection);
 
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);

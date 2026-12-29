@@ -5,7 +5,8 @@ import { Observable, Subject, forkJoin, takeUntil } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ServiceCatalogItem, ServiceCatalogService } from '../../core/services/service-catalog.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
-import { localPagination } from '../../shared/components/pagination/local-pagination';
+import { LocalListService } from '../../core/services/list-query.service';
+import { ListControlsComponent, ListSortHeaderComponent } from '../../shared/components/list-controls/list-controls.component';
 import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -17,7 +18,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
   selector: 'app-service-catalog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, PaginationComponent, PageHeaderComponent, EmptyStateComponent, BusinessDateTimePipe, VndCurrencyPipe],
+  imports: [ReactiveFormsModule, ListControlsComponent, ListSortHeaderComponent, PaginationComponent, PageHeaderComponent, EmptyStateComponent, BusinessDateTimePipe, VndCurrencyPipe],
   templateUrl: './service-catalog.page.html',
   styleUrls: ['../management.css'],
   styles: [`
@@ -83,14 +84,56 @@ export class ServiceCatalogPage {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
-  readonly query = signal('');
-  readonly filtered = computed(() => {
-    const term = this.query().trim().toLowerCase();
-    return this.catalog.hasValue() ? (this.catalog.value()?.items ?? []).filter(item =>
-      [item.code, item.name, item.category].some(field => field.toLowerCase().includes(term))
-    ) : [];
-  });
-  readonly pagination = localPagination(this.filtered, () => this.query());
+  readonly categoryFilter = signal('');
+  readonly availability = signal('');
+  readonly services = new LocalListService(
+    computed(() => {
+      if (!this.catalog.hasValue()) return [];
+      const category = this.categoryFilter();
+      const status = this.availability();
+      return (this.catalog.value()?.items ?? []).filter(item =>
+        (!category || item.category === category) &&
+        (!status || (status === 'active' && item.isActive) || (status === 'inactive' && !item.isActive) ||
+          (status === 'empty' && this.pro() && item.trackStock && item.stockQuantity < 1)));
+    }),
+    [
+      { key: 'name', label: 'Tên dịch vụ', value: item => item.name },
+      { key: 'code', label: 'Mã dịch vụ', value: item => item.code },
+      { key: 'price', label: 'Đơn giá', value: item => item.unitPrice },
+      { key: 'updated', label: 'Cập nhật', value: item => Date.parse(item.updatedAtUtc) }
+    ],
+    item => [item.name, item.code, this.categoryLabel(item.category), item.category].join(' '),
+    () => [this.categoryFilter(), this.availability(), this.branch()]
+  );
+  readonly salesList = new LocalListService(
+    computed(() => this.sales.hasValue() ? this.sales.value() ?? [] : []),
+    [
+      { key: 'name', label: 'Dịch vụ', value: row => row.name },
+      { key: 'quantity', label: 'Số lượng', value: row => row.quantity },
+      { key: 'revenue', label: 'Doanh thu', value: row => row.revenue },
+      { key: 'cost', label: 'Giá vốn', value: row => row.cost },
+      { key: 'grossProfit', label: 'Lãi gộp', value: row => row.grossProfit }
+    ],
+    row => [row.name, row.code].join(' '),
+    () => this.salesQuery()
+  );
+  readonly stockList = new LocalListService(
+    computed(() => this.history.hasValue() ? this.history.value() ?? [] : []),
+    [
+      { key: 'date', label: 'Thời gian', value: row => Date.parse(row.createdAtUtc) },
+      { key: 'change', label: 'Biến động', value: row => row.quantityDelta },
+      { key: 'stock', label: 'Tồn sau giao dịch', value: row => row.balanceAfter }
+    ],
+    row => row.reason,
+    () => this.selected()?.id
+  );
+
+  clearFilters(): void {
+    this.categoryFilter.set('');
+    this.availability.set('');
+    this.services.reset();
+  }
+
   readonly categories = [
     ['Minibar', 'Minibar'], ['Service', 'Dịch vụ'], ['FoodBeverage', 'Ăn uống'], ['Surcharge', 'Phụ thu']
   ];
@@ -115,13 +158,15 @@ export class ServiceCatalogPage {
       this.branch();
       this.cancel.next();
       this.saving.set(false);
-      this.query.set('');
+      this.clearFilters();
       this.close();
     });
   }
 
   close() {
     this.salesQuery.set(undefined);
+    this.salesList.reset();
+    this.stockList.reset();
     this.mode.set('list');
     this.selected.set(undefined);
     this.notice.set('');

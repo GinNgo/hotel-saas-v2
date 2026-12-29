@@ -21,6 +21,8 @@ import { signal, WritableSignal } from '@angular/core';
 import { Subject, of } from 'rxjs';
 import { RoomsPage, ExtendedRoomDto } from './rooms.page';
 import { RoomService } from '../../core/services/room.service';
+import { SmartLockService } from '../../core/services/smart-lock.service';
+import { SmartLockAccessLogDto } from '../../core/models/smart-lock.model';
 import { ReservationService } from '../../core/services/reservation.service';
 import { RoomTypeService } from '../../core/services/room-type.service';
 import { PaymentService } from '../../core/services/payment.service';
@@ -47,6 +49,7 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
   let mockAuthService: any;
   let mockAlertService: any;
   let activePropertyIdSignal: WritableSignal<string | null>;
+  const smartLock = { getDevices: () => of({ items: [] }), getAccessLogs: vi.fn(() => of<SmartLockAccessLogDto[]>([])) };
 
   const sampleRooms: ExtendedRoomDto[] = [
     {
@@ -175,6 +178,7 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
     TestBed.configureTestingModule({
       imports: [RoomsPage],
       providers: [
+        { provide: SmartLockService, useValue: smartLock },
         { provide: RoomService, useValue: mockRoomService },
         { provide: ReservationService, useValue: mockReservationService },
         { provide: RoomTypeService, useValue: mockRoomTypeService },
@@ -207,6 +211,15 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
     mockReservationService.getTimelineReservations.mockReturnValue(of(bookings));
     component.loadData();
     expect(component.rooms()).toHaveLength(101);
+    expect(component.tableList.rows()).toHaveLength(10);
+    component.tableList.setSort('roomNumber', 'desc');
+    expect(component.tableList.rows()[0].roomNumber).toBe('101');
+    component.tableList.page.set(2);
+    component.searchQuery.set('101');
+    expect(component.tableList.current()).toBe(1);
+    expect(component.tableList.rows().map(room => room.id)).toEqual(['r100']);
+    component.resetRoomFilters();
+    expect(component.roomsByFloor()[0].rooms).toHaveLength(101);
     expect(component.rooms()[100].activeReservation?.roomId).toBe('r100');
     expect(component.allTimelineReservations()).toHaveLength(101);
     expect(component.roomTypes()).toHaveLength(101);
@@ -553,6 +566,26 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
 
     viewOnlyComp.onRoomCardClicked(dirtyRoom);
     expect(mockRoomService.updateRoomStatus).not.toHaveBeenCalled();
+  });
+
+  it('discards pending lock events when another room opens or the drawer closes', () => {
+    const first = new Subject<SmartLockAccessLogDto[]>();
+    const second = new Subject<SmartLockAccessLogDto[]>();
+    smartLock.getAccessLogs.mockReturnValueOnce(first).mockReturnValueOnce(second);
+    component.openSmartLockDrawer(sampleRooms[0]);
+    expect(first.observed).toBe(true);
+    component.openSmartLockDrawer(sampleRooms[1]);
+    expect(first.observed).toBe(false);
+    expect(second.observed).toBe(true);
+    second.next([{
+      id: 'event-2', roomId: sampleRooms[1].id, action: 'TestConnection',
+      actorName: 'Lễ tân', maskedPin: '******', createdAtUtc: '2026-12-05T08:45:00Z'
+    }]);
+    first.next([]);
+    expect(component.smartLockAccessLogs()[0].roomId).toBe(sampleRooms[1].id);
+    component.closeSmartLockDrawer();
+    expect(second.observed).toBe(false);
+    expect(component.smartLockAccessLogs()).toEqual([]);
   });
 
   it('11. should keep SmartLock and edit controls contained inside wrap-safe room rack cards (BUG-W10-05)', () => {
