@@ -367,7 +367,7 @@ export { getTodayVnDateString, addDaysToDateString };
               </div>
               <p class="text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50/80 dark:bg-amber-950/40 px-3 py-1.5 rounded-lg border border-amber-200/60 dark:border-amber-800/70 leading-relaxed">
                 <i class="pi pi-info-circle mr-1 text-amber-600 dark:text-amber-400"></i>
-                <strong>Quy tắc hợp đồng:</strong> Hệ thống tính giá và báo giá không sử dụng giá cơ bản tham chiếu (BasePrice). Bảng giá theo ngày hiệu lực dưới đây là nguồn dữ liệu chính thức duy nhất.
+                {{ 'rates.referenceHint' | t }}
               </p>
             </div>
           }
@@ -531,6 +531,7 @@ export { getTodayVnDateString, addDaysToDateString };
                         <span class="italic truncate max-w-full">{{ rate.changeReason || '—' }}</span>
                         <span class="font-mono tabular-nums">{{ formatDateTime(rate.createdAtUtc) }}</span>
                       </div>
+                      <ng-container *ngTemplateOutlet="reuseRate; context: { $implicit: rate }" />
                     </article>
                   }
                 </div>
@@ -606,6 +607,7 @@ export { getTodayVnDateString, addDaysToDateString };
                           <!-- Ngày tạo -->
                           <td class="py-3.5 px-4 text-right text-slate-600 font-mono text-[11px] tabular-nums">
                             {{ formatDateTime(rate.createdAtUtc) }}
+                            <ng-container *ngTemplateOutlet="reuseRate; context: { $implicit: rate }" />
                           </td>
                         </tr>
                       }
@@ -620,7 +622,7 @@ export { getTodayVnDateString, addDaysToDateString };
 
           <!-- Tab 2: Rate History & Interval Splitting Audit Table -->
           @if (activeTab() === 'history') {
-            <app-list-controls [list]="historyList" [live]="true" placeholder="Tìm thao tác, ngày, lý do hoặc giá" />
+            <app-list-controls [list]="historyList" [live]="true" [placeholder]="'rates.historySearch' | t" />
             @if (isLoadingHistory()) {
               <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                 <app-skeleton-table [rows]="4" />
@@ -647,7 +649,7 @@ export { getTodayVnDateString, addDaysToDateString };
               <div class="py-12 px-4 text-center bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-2">
                 <i class="pi pi-history text-2xl text-slate-400"></i>
                 <h3 class="text-sm font-bold text-slate-800">Chưa có lịch sử thay đổi bảng giá</h3>
-                <p class="text-xs text-slate-500">Mọi hành vi tạo mới, chia khoảng (interval split) hoặc thay thế khoảng giá sẽ được ghi nhận tại đây.</p>
+                <p class="text-xs text-slate-500">{{ 'rates.historyHint' | t }}</p>
               </div>
             } @else {
               <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
@@ -697,7 +699,7 @@ export { getTodayVnDateString, addDaysToDateString };
                 </div>
 
                 <div class="hidden md:block overflow-x-auto">
-                  <table class="w-full text-left border-collapse" aria-label="Lịch sử thay đổi bảng giá và chia khoảng">
+                  <table class="w-full text-left border-collapse" [attr.aria-label]="'rates.tab.history' | t">
                     <thead>
                       <tr class="border-b border-slate-200/80 bg-slate-50/70 dark:bg-slate-800/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                         <th [appListSort]="historyList" field="actionType" class="py-0 px-4">Thao tác</th>
@@ -775,6 +777,15 @@ export { getTodayVnDateString, addDaysToDateString };
 
     </div>
 
+    <ng-template #reuseRate let-rate>
+      @if (canUpdate()) {
+        <button type="button" class="block min-h-11 text-xs font-semibold underline underline-offset-2"
+          [disabled]="isSaving() || !!applyingAiRoomTypeId()" (click)="copyRate(rate)">
+          <i class="pi pi-copy mr-1" aria-hidden="true"></i>{{ 'rates.reuse' | t }}
+        </button>
+      }
+    </ng-template>
+
     <!-- Modal: Thiết lập Bảng giá mới (Create / Split Rate) -->
     @if (showCreateModal()) {
       <div
@@ -816,9 +827,9 @@ export { getTodayVnDateString, addDaysToDateString };
             <div class="p-3.5 rounded-xl bg-sky-50/80 border border-sky-200 text-sky-900 text-xs leading-relaxed">
               <div class="font-bold flex items-center gap-1.5 text-sky-800 mb-0.5">
                 <i class="pi pi-info-circle text-sky-600"></i>
-                <span>Cơ chế chia khoảng tự động (Interval Splitting):</span>
+                <span>{{ 'rates.effectiveTitle' | t }}</span>
               </div>
-              Nếu ngày hiệu lực mới nằm giữa khoảng giá đang có, hệ thống sẽ tự động rút ngắn khoảng cũ và tạo khoảng giá mới mà không làm mất tính toàn vẹn dữ liệu.
+              {{ 'rates.effectiveHint' | t }}
             </div>
 
             <!-- Validation Errors Alert -->
@@ -1589,6 +1600,23 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
     });
 
     this.showCreateModal.set(true);
+  }
+
+  copyRate(rate: RoomTypeRateDto): void {
+    if (rate.roomTypeId !== this.selectedRoomTypeId() || rate.propertyId !== this.propertyId() ||
+        this.showCreateModal() || this.isSaving() || this.applyingAiRoomTypeId()) return;
+    this.openCreateModal();
+    if (!this.showCreateModal()) return;
+    const today = getTodayVnDateString();
+    const effectiveFrom = rate.effectiveFrom > today ? rate.effectiveFrom : today;
+    this.rateForm.patchValue({
+      effectiveFrom,
+      effectiveTo: rate.effectiveTo > effectiveFrom ? rate.effectiveTo : addDaysToDateString(effectiveFrom, 1),
+      firstHours: rate.firstHours,
+      firstHoursPrice: rate.firstHoursPrice,
+      additionalHourPrice: rate.additionalHourPrice,
+      nightlyPrice: rate.nightlyPrice
+    });
   }
 
   closeCreateModal(): void {

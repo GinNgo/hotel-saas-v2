@@ -194,6 +194,44 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
     fixture.detectChanges();
   });
 
+  it('blocks whitespace, fractional floors and excessive lengths until the room is valid', () => {
+    mockRoomService.createRoom = vi.fn(() => of({}));
+    component.openCreateRoomModal();
+    component.roomCrudForm.patchValue({ roomTypeId: 'rt-std', roomNumber: 'A'.repeat(20), floor: 0, notes: 'B'.repeat(500) });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const form = root.querySelector<HTMLInputElement>('#room-crud-floor')!.form!;
+    const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(submit.disabled).toBe(false);
+    for (const [field, invalid] of [
+      ['roomNumber', '    '], ['roomNumber', 'A'.repeat(21)], ['notes', 'B'.repeat(501)],
+      ['floor', '1.2'], ['floor', '-1'], ['floor', '2147483648']
+    ] as const) {
+      const control = component.roomCrudForm.controls[field];
+      const previous = control.value;
+      const input = form.querySelector<HTMLInputElement>('input[formControlName="' + field + '"]')!;
+      input.value = invalid;
+      input.dispatchEvent(new input.ownerDocument.defaultView!.Event('input'));
+      input.dispatchEvent(new input.ownerDocument.defaultView!.Event('blur'));
+      fixture.detectChanges();
+      expect(submit.disabled).toBe(true);
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(root.querySelector('#' + input.getAttribute('aria-describedby'))?.textContent).toBeTruthy();
+      component.submitRoomCrud();
+      expect(mockRoomService.createRoom).not.toHaveBeenCalled();
+      control.setValue(previous);
+      expect(component.roomCrudForm.valid).toBe(true);
+    }
+    component.roomCrudForm.patchValue({ roomNumber: '  A-101 ', floor: 100 });
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(submit.disabled).toBe(false);
+    submit.click();
+    expect(mockRoomService.createRoom).toHaveBeenCalledWith({
+      roomNumber: 'A-101', floor: 100, roomTypeId: 'rt-std', notes: 'B'.repeat(500)
+    });
+  });
+
   it('keeps the 101st room, room type, active stay and calendar booking', () => {
     const result = <T>(items: T[], page: number) => of({
       items: items.slice((page - 1) * 100, page * 100), page, pageSize: 100,

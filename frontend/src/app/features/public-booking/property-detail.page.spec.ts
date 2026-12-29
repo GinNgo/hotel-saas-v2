@@ -29,9 +29,74 @@ describe('Authoritative property availability and quote', () => {
       { provide: ActivatedRoute, useValue: { paramMap: of(new Map([['slug', 'hotel']])), snapshot: { paramMap: new Map([['slug', 'hotel']]), queryParams: { checkInDate: '2099-10-20', checkOutDate: '2099-10-22', guests: '4', rentalType: 'Daily' } } } },
     ] });
   });
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    TestBed.resetTestingModule();
+  });
   function setup() { const fixture = TestBed.createComponent(PropertyDetailPageComponent); fixture.componentInstance.ngOnInit(); return fixture.componentInstance; }
   const suite = { ...room, roomTypeId: 'suite', name: 'Suite', calculatedQuoteTotal: 8888888 };
+
+  it('offers precise coordinates for manual copy after permission denial and clears them after retry', async () => {
+    const component = setup();
+    const writeText = vi.fn().mockRejectedValueOnce(new DOMException('Denied', 'NotAllowedError')).mockResolvedValueOnce(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    await component.copyCoordinates(10.776501, 106.70223);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('10.776501, 106.70223');
+    expect(component.copiedCoordinates()).toBe(false);
+    expect(component.manualCoordinates()).toBe('10.776501, 106.70223');
+    await component.copyCoordinates(10.776501, 106.70223);
+    expect(component.copiedCoordinates()).toBe(true);
+    expect(component.manualCoordinates()).toBe('');
+  });
+
+  it('ignores obsolete clipboard responses and clears the manual fallback on refresh', async () => {
+    const component = setup();
+    let finishCopy!: () => void;
+    const pending = new Promise<void>(resolve => { finishCopy = resolve; });
+    vi.stubGlobal('navigator', { clipboard: { writeText: () => pending } });
+    const previous = component.copyCoordinates(10, 106);
+    vi.stubGlobal('navigator', {});
+    await component.copyCoordinates(11, 107);
+    finishCopy();
+    await previous;
+    expect(component.copiedCoordinates()).toBe(false);
+    expect(component.manualCoordinates()).toBe('11, 107');
+    component.refresh();
+    expect(component.manualCoordinates()).toBe('');
+  });
+
+  it('updates both hourly cancellation notices after the inclusive two-hour cutoff without a new quote', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2099-10-20T13:59:59Z'));
+      const route = TestBed.inject(ActivatedRoute);
+      route.snapshot.queryParams = {
+        ...route.snapshot.queryParams, rentalType: 'Hourly', checkInTime: '23:00', checkOutDate: '2099-10-21',
+      };
+      service.calculateQuote.mockClear().mockReturnValue(of({
+        ...price, expiresAtUtc: '2099-10-20T14:05:00Z', freeCancellationHoursBeforeCheckIn: 2,
+      }));
+      const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const labels = () => ['room-policy-badges', 'sticky-quote-cancellation-policy']
+        .map(id => el.querySelector(`[data-testid="${id}"]`)?.textContent ?? '');
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+      for (const label of labels()) expect(label).toContain('Hủy miễn phí đến 21:00 ngày 20/10/2099');
+      vi.advanceTimersByTime(1000);
+      fixture.detectChanges();
+      for (const label of labels()) {
+        expect(label).toContain('Đã qua hạn hủy miễn phí cho đơn đã thanh toán');
+        expect(label).not.toContain('Hủy miễn phí đến');
+        expect(label).toContain('0đ');
+      }
+      expect(service.calculateQuote).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   const suitePrice = { ...price, roomTypeId: 'suite', totalAmount: 2345000 };
 
   it('requests one comparison on demand with the same stay and promo and retains the chosen room for checkout', () => {
@@ -396,6 +461,8 @@ describe('Authoritative property availability and quote', () => {
     fixture.detectChanges();
     const stickyBar = el.querySelector('[data-testid="mobile-sticky-quote-bar"]');
     expect(stickyBar).not.toBeNull();
+    expect(stickyBar?.classList.contains('sticky')).toBe(true);
+    expect(stickyBar?.classList.contains('fixed')).toBe(false);
     expect(stickyBar?.textContent).toContain('1.234.000');
 
     component.updateStay('guests', 3);
@@ -597,7 +664,7 @@ describe('Authoritative property availability and quote', () => {
     const el = fixture.nativeElement as HTMLElement;
 
     const badgesText = el.querySelector('[data-testid="room-policy-badges"]')?.textContent ?? '';
-    expect(badgesText).toContain('Miễn phí hủy trước 24 giờ');
+    expect(badgesText).toContain('Hủy miễn phí đến 14:00 ngày 19/10/2099');
     expect(badgesText).toContain('Phí hủy muộn 30%');
     expect(badgesText).toContain('Hủy lượt giữ phòng chưa thanh toán 0đ');
 
@@ -609,7 +676,7 @@ describe('Authoritative property availability and quote', () => {
     expect(depositText).toMatch(/370[.,]200/);
 
     const policyText = el.querySelector('[data-testid="sticky-quote-cancellation-policy"]')?.textContent ?? '';
-    expect(policyText).toContain('Miễn phí hủy trước 24 giờ');
+    expect(policyText).toContain('Hủy miễn phí đến 14:00 ngày 19/10/2099');
     expect(policyText).toContain('30%');
     expect(policyText).toContain('0đ');
   });

@@ -77,7 +77,10 @@ test('Guest can page through stays, recover after a failed refresh and return di
   const title = page.getByRole('heading', { name: 'Đặt phòng và hóa đơn' });
   await expect(title).toBeFocused();
   await expect(title).toBeInViewport();
-  await page.getByRole('button', { name: 'Trang sau', exact: true }).click();
+  const next = page.getByRole('button', { name: 'Trang sau', exact: true });
+  await next.click();
+  await expect(page.getByRole('link', { name: /Xem chi tiết LS1011/ })).toHaveAttribute('href', '/booking/status/LS1011');
+  await next.click();
   const last = page.getByRole('link', { name: /Xem chi tiết LS1026/ });
   await expect(last).toHaveAttribute('href', '/booking/status/LS1026');
   offline = true;

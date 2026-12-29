@@ -17,6 +17,7 @@ export interface SignalRTransportOptions {
  */
 export class SignalRNotificationTransport implements RealtimeNotificationTransport {
   private connection: signalR.HubConnection | null = null;
+  private revision = 0;
   private eventHandler: ((payload: RealtimeNotificationContractDto) => void) | null = null;
   private stateHandler: ((state: RealtimeConnectionState) => void) | null = null;
   private currentContext: { tenantId: string; propertyId: string; accessToken: string } | null = null;
@@ -24,7 +25,9 @@ export class SignalRNotificationTransport implements RealtimeNotificationTranspo
   constructor(private readonly options?: SignalRTransportOptions) {}
 
   async connect(context: { tenantId: string; propertyId: string; accessToken: string }): Promise<void> {
-    await this.disconnect();
+    const revision = ++this.revision;
+    await this.closeConnection(revision);
+    if (this.revision !== revision) return;
     this.currentContext = context;
 
     const hubUrl = this.options?.hubUrl || '/hubs/notifications';
@@ -45,46 +48,66 @@ export class SignalRNotificationTransport implements RealtimeNotificationTranspo
     this.connection = conn;
 
     conn.on('ReceiveNewReservation', (payload: unknown) => {
+      if (this.connection !== conn) return;
       this.handleIncomingReservation(payload, context);
     });
 
     conn.on('ReceiveReservationStatusUpdated', (payload: unknown) => {
+      if (this.connection !== conn) return;
       this.handleIncomingStatusUpdate(payload, context);
     });
 
     conn.on('ReceiveHousekeepingAlert', (payload: unknown) => {
+      if (this.connection !== conn) return;
       this.handleIncomingHousekeeping(payload, context);
     });
 
     conn.on('ReceiveBookingPaymentConfirmed', (payload: unknown) => {
+      if (this.connection !== conn) return;
       this.handleIncomingPaymentConfirmed(payload, context);
     });
 
     conn.on('ReceiveBookingCancellationRequested', (payload: unknown) => {
+      if (this.connection !== conn) return;
       this.handleIncomingCancellationRequested(payload, context);
     });
 
     conn.on('ReceiveHoldExpired', (payload: unknown) => {
+      if (this.connection !== conn) return;
       this.handleIncomingHoldExpired(payload, context);
     });
 
+    // SignalR tái sử dụng cùng HubConnection qua nhiều lần mất mạng.
+    let rejoinAttempt = 0;
     conn.onreconnecting(() => {
+      if (this.connection !== conn) return;
+      ++rejoinAttempt;
       this.stateHandler?.('reconnecting');
     });
 
     conn.onreconnected(async () => {
+      if (this.connection !== conn) return;
+      const attempt = ++rejoinAttempt;
+      try {
+        await conn.invoke('JoinProperty', context.propertyId);
+      } catch {
+        if (this.connection !== conn || attempt !== rejoinAttempt) return;
+        // Tách kết nối lỗi trước khi NotificationService lên lịch thử lại.
+        this.connection = null;
+        this.currentContext = null;
+        this.options?.onApiError?.('Không thể kết nối lại kênh thông báo của chi nhánh.');
+        this.stateHandler?.('disconnected');
+        await conn.stop().catch(() => {});
+        return;
+      }
+      if (this.connection !== conn || attempt !== rejoinAttempt) return;
       this.stateHandler?.('connected');
       this.options?.onApiError?.(null);
-      if (this.currentContext?.propertyId && this.connection) {
-        try {
-          await this.connection.invoke('JoinProperty', this.currentContext.propertyId);
-        } catch {
-          // Bỏ qua lỗi rejoin
-        }
-      }
     });
 
     conn.onclose((err?: Error) => {
+      if (this.connection !== conn) return;
+      ++rejoinAttempt;
       this.stateHandler?.('disconnected');
       if (err) {
         this.options?.onApiError?.(`Mất kết nối máy chủ SignalR: ${err.message || 'Lỗi mạng'}`);
@@ -93,10 +116,13 @@ export class SignalRNotificationTransport implements RealtimeNotificationTranspo
 
     try {
       await conn.start();
+      if (this.connection !== conn) return;
       await conn.invoke('JoinProperty', context.propertyId);
+      if (this.connection !== conn) return;
       this.stateHandler?.('connected');
       this.options?.onApiError?.(null);
     } catch (err: unknown) {
+      if (this.connection !== conn) return;
       this.stateHandler?.('disconnected');
       const errObj = err as { message?: string };
       const msg = `Không thể kết nối máy chủ SignalR (${errObj?.message || 'Lỗi mạng'}).`;
@@ -106,20 +132,25 @@ export class SignalRNotificationTransport implements RealtimeNotificationTranspo
   }
 
   async disconnect(): Promise<void> {
-    if (this.connection) {
-      const conn = this.connection;
-      this.connection = null;
+    await this.closeConnection(++this.revision);
+  }
+
+  private async closeConnection(revision: number): Promise<void> {
+    const conn = this.connection;
+    const propertyId = this.currentContext?.propertyId;
+    this.connection = null;
+    this.currentContext = null;
+    if (conn) {
       try {
-        if (this.currentContext?.propertyId) {
-          await conn.invoke('LeaveProperty', this.currentContext.propertyId).catch(() => {});
+        if (propertyId && conn.state === signalR.HubConnectionState.Connected) {
+          await conn.invoke('LeaveProperty', propertyId).catch(() => {});
         }
         await conn.stop();
       } catch {
         // Bỏ qua lỗi ngắt kết nối
       }
     }
-    this.currentContext = null;
-    this.stateHandler?.('disconnected');
+    if (revision === this.revision) this.stateHandler?.('disconnected');
   }
 
   onEvent(handler: (payload: RealtimeNotificationContractDto) => void): () => void {

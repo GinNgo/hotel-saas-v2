@@ -59,9 +59,6 @@ export interface StatusErrorState {
                 <app-guest-icon name="booking" [size]="26" class="text-[var(--brand-primary)]" />
                 <span>{{ i18n.pick('Theo dõi trạng thái đơn đặt phòng', 'Track your booking') }}</span>
               </h1>
-              <p class="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed text-pretty">
-                {{ i18n.pick('Nhập mã đặt phòng hoặc mã tra cứu bảo mật nhận được khi giữ chỗ để kiểm tra trạng thái thời gian thực.', 'Enter your booking reference or secure lookup code to view your booking status in real time.') }}
-              </p>
             </div>
 
             <form (ngSubmit)="onSearch()" novalidate class="space-y-3 pt-1">
@@ -77,7 +74,10 @@ export interface StatusErrorState {
                     [(ngModel)]="searchToken"
                     name="searchToken"
                     (input)="clearTokenError()"
-                    placeholder="{{ i18n.pick('Nhập mã LS-2026... hoặc mã tra cứu giữ chỗ', 'Enter LS-2026... or your secure lookup code') }}"
+                    [placeholder]="i18n.pick('Ví dụ RES-AB3K7M', 'Example RES-AB3K7M')"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    spellcheck="false"
                     [attr.aria-invalid]="tokenError() ? 'true' : null"
                     [attr.aria-describedby]="tokenError() ? 'status-token-error lookup-token-hint' : 'lookup-token-hint'"
                     class="min-h-11 flex-1 px-4 py-2.5 rounded-xl border border-[var(--border-strong)] font-mono text-xs sm:text-sm text-[var(--text-primary)] placeholder:font-sans placeholder:text-[var(--text-muted)] bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] focus:outline-[var(--focus-ring)] transition-all"
@@ -102,7 +102,7 @@ export interface StatusErrorState {
                   </p>
                 }
                 <p id="lookup-token-hint" class="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-                  {{ i18n.pick('Nhập mã đặt phòng (VD:', 'Enter your booking reference (e.g.') }} <span class="font-mono font-semibold text-[var(--text-secondary)]">LS-2026...</span>{{ i18n.pick(') hoặc mã tra cứu bảo mật từ trang xác nhận / email giữ phòng rồi bấm', ') or the secure code from the confirmation page or email, then select') }} <strong class="text-[var(--text-secondary)]">{{ i18n.pick('Tra cứu ngay', 'Look up booking') }}</strong>.
+                  {{ i18n.pick('Tìm mã đặt phòng (ví dụ', 'Find your booking reference (for example,') }} <span class="font-mono font-semibold text-[var(--text-secondary)]">RES-AB3K7M</span>{{ i18n.pick(') hoặc mã tra cứu bảo mật trên trang xác nhận hoặc trong email giữ phòng.', ') or secure lookup code on the confirmation page or in your room hold email.') }}
                 </p>
               </div>
             </form>
@@ -386,6 +386,7 @@ export interface StatusErrorState {
 
         <!-- 3. KẾT QUẢ THEO DÕI ĐẶT PHÒNG -->
         @if (booking(); as detail) {
+          @let displayStatus = detail.status === 'PendingPayment' && isHoldExpired() ? 'Expired' : detail.status;
           <article class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)] shadow-sm overflow-hidden space-y-0 animate-in fade-in duration-200 print:hidden">
 
             <!-- A. HEADER & TRẠNG THÁI TỔNG QUAN -->
@@ -393,9 +394,9 @@ export interface StatusErrorState {
               <div class="space-y-2">
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="inline-flex rounded-full bg-[var(--surface-card)] shadow-2xs">
-                    <span [class]="getStatusBadgeClass(detail.status)" class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full border">
-                      <i class="pi text-xs" [class]="getStatusIcon(detail.status)"></i>
-                      <span>{{ getStatusLabel(detail.status) }}</span>
+                    <span [class]="getStatusBadgeClass(displayStatus)" class="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold rounded-full border">
+                      <i class="pi text-xs" [class]="getStatusIcon(displayStatus)" aria-hidden="true"></i>
+                      <span>{{ getStatusLabel(displayStatus) }}</span>
                     </span>
                   </span>
                   @if (detail.status !== 'Confirmed') {
@@ -431,10 +432,10 @@ export interface StatusErrorState {
                   type="button"
                   (click)="printConfirmation()"
                   class="min-h-11 px-4 py-2.5 rounded-xl border border-current/30 bg-black/10 dark:bg-white/15 hover:bg-black/20 dark:hover:bg-white/25 text-xs font-semibold text-[var(--brand-primary-fg)] flex items-center gap-2 cursor-pointer transition-colors"
-                  [title]="getPrintButtonLabel(detail.status)"
+                  [title]="getPrintButtonLabel(displayStatus)"
                 >
                   <i class="pi pi-print text-xs" aria-hidden="true"></i>
-                  <span>{{ getPrintButtonLabel(detail.status) }}</span>
+                  <span>{{ getPrintButtonLabel(displayStatus) }}</span>
                 </button>
 
                 @if (detail.status === 'Confirmed' || detail.status === 'CheckedIn' || detail.status === 'CheckedOut') {
@@ -450,7 +451,7 @@ export interface StatusErrorState {
             </div>
 
             <!-- B. BOOKING STATUS HERO (DUY NHẤT 1 CARD CHÍNH THEO TRẠNG THÁI NGHIỆP VỤ) -->
-            @if (detail.status === 'PendingPayment') {
+            @if (displayStatus === 'PendingPayment') {
               <!-- GIỮ PHÒNG TẠM THỜI — DUY NHẤT 1 HERO CARD VÀ 1 ĐỒNG HỒ COUNTDOWN -->
               <div class="mx-3 sm:mx-8 my-4 p-4 sm:p-6 bg-[var(--brand-primary-50)] rounded-2xl text-[var(--text-primary)] space-y-5">
                 <!-- Hàng trên: Thông tin giữ phòng & Countdown Timer -->
@@ -460,7 +461,7 @@ export interface StatusErrorState {
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--surface-card)] text-[var(--brand-primary)] border border-[var(--border-subtle)]">
                         <i class="pi pi-clock text-xs" aria-hidden="true"></i>
-                      <span>{{ isHoldExpired() ? i18n.pick('Đã hết hạn', 'Expired') : i18n.pick('Chờ thanh toán', 'Awaiting payment') }}</span>
+                      <span>{{ i18n.pick('Chờ thanh toán', 'Awaiting payment') }}</span>
                       </span>
                       @if (isExpiringSoon()) {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border border-[var(--status-danger-border)] animate-pulse">
@@ -468,7 +469,7 @@ export interface StatusErrorState {
                           <span>{{ i18n.pick('Sắp hết hạn', 'Expiring soon') }}</span>
                         </span>
                       }
-                      @if (isHoldExtended() && !isHoldExpired()) {
+                      @if (isHoldExtended()) {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
                           <i class="pi pi-history text-xs" aria-hidden="true"></i>
                           <span>{{ i18n.pick('Đã gia hạn (+5 phút)', 'Extended (+5 minutes)') }}</span>
@@ -476,24 +477,22 @@ export interface StatusErrorState {
                       }
                     </div>
 
-                    @if (!isHoldExpired()) {
-                      <h2 class="font-display text-lg sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-                        {{ i18n.pick('Phòng của bạn đang được giữ tạm thời', 'Your room is on hold') }}
-                      </h2>
-                      <p class="text-sm text-[var(--text-secondary)]">
-                        @if (getSelectedTargetAmount(detail) <= 0) {
-                          {{ i18n.pick('Đang chờ xác nhận từ cơ sở. Vui lòng không chuyển thêm tiền.', 'Waiting for property confirmation. Please do not transfer any more money.') }}
-                        } @else if (paymentScope() === 'full') {
-                          {{ i18n.pick('Thanh toán số dư tiền phòng trước khi hết thời gian giữ chỗ.', 'Pay the outstanding balance before the hold expires.') }}
-                        } @else {
-                          {{ i18n.pick('Vui lòng hoàn tất đặt cọc trước khi thời hạn giữ phòng kết thúc để xác nhận đặt phòng ngay.', 'Pay the deposit before the hold expires to confirm your booking.') }}
-                        }
-                      </p>
-                    }
+                    <h2 class="font-display text-lg sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+                      {{ i18n.pick('Phòng của bạn đang được giữ tạm thời', 'Your room is on hold') }}
+                    </h2>
+                    <p class="text-sm text-[var(--text-secondary)]">
+                      @if (getSelectedTargetAmount(detail) <= 0) {
+                        {{ i18n.pick('Đang chờ xác nhận từ cơ sở. Vui lòng không chuyển thêm tiền.', 'Waiting for property confirmation. Please do not transfer any more money.') }}
+                      } @else if (paymentScope() === 'full') {
+                        {{ i18n.pick('Thanh toán số dư tiền phòng trước khi hết thời gian giữ chỗ.', 'Pay the outstanding balance before the hold expires.') }}
+                      } @else {
+                        {{ i18n.pick('Vui lòng hoàn tất đặt cọc trước khi thời hạn giữ phòng kết thúc để xác nhận đặt phòng ngay.', 'Pay the deposit before the hold expires to confirm your booking.') }}
+                      }
+                    </p>
                   </div>
 
                   <!-- Cột phải: Countdown Box cố định kích thước, không bị chèn ép -->
-                  @if (detail.holdExpiresAtUtc && !isHoldExpired()) {
+                  @if (detail.holdExpiresAtUtc) {
                     <div class="w-full lg:w-auto shrink-0 lg:self-center">
                         <div
                           class="px-3 py-2 sm:px-6 sm:py-4 rounded-xl text-center flex flex-wrap gap-x-2 lg:flex-col items-center justify-between lg:justify-center transition-colors"
@@ -523,7 +522,7 @@ export interface StatusErrorState {
                 </div>
 
                 <!-- Hàng dưới: Cảnh báo sắp hết hạn (Full width, phân tách rõ ràng) -->
-                @if (detail.holdExpiresAtUtc && !isHoldExpired()) {
+                @if (detail.holdExpiresAtUtc) {
                   @if (isExpiringSoon()) {
                     <div
                       role="alert"
@@ -578,21 +577,9 @@ export interface StatusErrorState {
                     </div>
                   }
                 }
-
-                @if (isHoldExpired()) {
-                  <div role="alert" class="w-full p-4 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="flex items-center gap-2.5">
-                      <i class="pi pi-clock text-base" aria-hidden="true"></i>
-                      <span>{{ i18n.pick('Thời gian giữ phòng đã hết. Vui lòng tìm và chọn phòng lại để thực hiện đặt chỗ mới.', 'Your hold has expired. Search again and select a room to make a new booking.') }}</span>
-                    </div>
-                    <a routerLink="/booking" class="min-h-11 inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[var(--status-danger-fg)] hover:opacity-90 text-[var(--surface-card)] text-xs font-bold text-center shrink-0 transition-opacity">
-                      {{ i18n.pick('Tìm phòng lại', 'Search again') }}
-                    </a>
-                  </div>
-                }
               </div>
 
-              @if (!isHoldExpired() && getSelectedTargetAmount(detail) > 0) {
+              @if (getSelectedTargetAmount(detail) > 0) {
               <section
                 #paymentHub
                 tabindex="-1"
@@ -953,21 +940,17 @@ export interface StatusErrorState {
                   </div>
                 </div>
               </div>
-            } @else if (detail.status === 'Expired') {
+            } @else if (displayStatus === 'Expired') {
               <!-- ĐÃ HẾT HẠN GIỮ PHÒNG -->
-              <div class="mx-6 sm:mx-8 my-6 p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] flex items-start gap-4 shadow-xs">
-                <div class="w-10 h-10 rounded-2xl bg-[var(--surface-card)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] flex items-center justify-center shrink-0 mt-0.5">
-                  <i class="pi pi-times-circle text-lg"></i>
+              <div data-testid="expired-hold-notice" class="p-6 sm:px-8 flex flex-col sm:flex-row sm:items-center gap-4 border-b border-[var(--border-subtle)]">
+                <div role="status" aria-live="polite" class="flex-1 space-y-1.5">
+                  <h2 class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">{{ i18n.pick('Mã này không còn dùng để nhận phòng', 'This code is no longer valid for check-in') }}</h2>
+                  <p class="text-sm text-[var(--text-secondary)] leading-relaxed">{{ i18n.pick('Chọn ngày lưu trú để xem phòng trống và giá hiện tại.', 'Select your dates to see available rooms and current prices.') }}</p>
                 </div>
-                <div class="space-y-1">
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-[var(--surface-card)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)]">
-                    {{ i18n.pick('Đã hết hạn giữ phòng', 'Hold expired') }}
-                  </span>
-                  <h2 class="font-display text-sm sm:text-base font-bold text-[var(--status-danger-fg)]">{{ i18n.pick('Thời gian giữ phòng đã hết hạn', 'Your room hold has expired') }}</h2>
-                  <p class="text-xs text-[var(--status-danger-fg)] opacity-90 leading-relaxed">
-                    {{ i18n.pick('Thời gian giữ phòng đã hết. Vui lòng tìm và chọn phòng lại. Yêu cầu giữ chỗ này đã hết hiệu lực và không còn khả dụng để làm thủ tục nhận phòng. Quý khách vui lòng kiểm tra phòng trống và đặt lại đơn mới nếu vẫn có nhu cầu lưu trú.', 'This hold is no longer valid for check-in. To book again, check availability and select a room.') }}
-                  </p>
-                </div>
+                <a routerLink="/booking" class="min-h-11 inline-flex items-center justify-center gap-2 shrink-0 rounded-xl px-5 py-2.5 text-sm font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors">
+                  <i class="pi pi-search" aria-hidden="true"></i>
+                  {{ i18n.pick('Đặt phòng khác', 'Make another booking') }}
+                </a>
               </div>
             } @else if (detail.status === 'Cancelled') {
               <!-- ĐÃ HỦY (T04-B GUEST CANCELLATION STATE) -->
@@ -1522,7 +1505,7 @@ export interface StatusErrorState {
                       <span class="font-sans font-bold tabular-nums">{{ detail.paidAmount | vndCurrency }}</span>
                     </div>
 
-                    @if (detail.status === 'PendingPayment' && !isHoldExpired() && !detail.isFullyPaid && detail.remainingBalance > 0 && getRemainingDeposit(detail) > 0) {
+                    @if (displayStatus === 'PendingPayment' && !detail.isFullyPaid && detail.remainingBalance > 0 && getRemainingDeposit(detail) > 0) {
                       <div class="flex justify-between items-center text-[var(--status-warning-fg)] bg-[var(--status-warning-bg)] rounded-xl p-2.5 border border-[var(--status-warning-border)] font-semibold">
                         <span class="flex items-center gap-1.5">
                           <i class="pi pi-exclamation-circle text-xs"></i>
@@ -1532,7 +1515,7 @@ export interface StatusErrorState {
                       </div>
                     }
 
-                @if (detail.status !== 'Cancelled' && detail.status !== 'Expired' && (detail.status !== 'PendingPayment' || !isHoldExpired())) {
+                @if (displayStatus !== 'Cancelled' && displayStatus !== 'Expired') {
                       <div class="flex justify-between items-center text-[var(--brand-primary)] font-black text-sm pt-2.5 border-t border-[var(--border-subtle)]">
                         <span>{{ i18n.pick('Tổng còn phải thanh toán:', 'Outstanding balance:') }}</span>
                         <span class="font-sans text-base tabular-nums">{{ detail.remainingBalance | vndCurrency }}</span>
@@ -1590,7 +1573,7 @@ export interface StatusErrorState {
                 </button>
               </div>
 
-              @if (detail.status === 'PendingPayment') {
+              @if (displayStatus === 'PendingPayment') {
                 <div class="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1">
                   @if (canReschedule(detail)) {
                     <button
@@ -1655,14 +1638,14 @@ export interface StatusErrorState {
                     {{ i18n.pick('Tra cứu mã khác', 'Look up another booking') }}
                   </button>
 
-                  @if (detail.status === 'Expired' || detail.status === 'Cancelled') {
+                  @if (detail.status === 'Cancelled') {
                     <a
                       routerLink="/booking"
                       class="min-h-11 inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors cursor-pointer shadow-xs"
                     >
                       {{ i18n.pick('Đặt phòng khác', 'Make another booking') }}
                     </a>
-                  } @else if (detail.status !== 'Confirmed') {
+                  } @else if (displayStatus !== 'Expired' && displayStatus !== 'Confirmed') {
                     <a
                       routerLink="/booking"
                       class="min-h-11 inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-xs font-semibold bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:bg-[var(--surface-canvas)] text-[var(--text-secondary)] transition-colors cursor-pointer shadow-2xs"
@@ -1689,10 +1672,10 @@ export interface StatusErrorState {
                   }
                 </div>
                 <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight mt-0.5">
-                  {{ getPrintDocumentTitle(detail.status) }}
+                  {{ getPrintDocumentTitle(displayStatus) }}
                 </h1>
                 <p class="text-xs text-slate-600 mt-1 italic max-w-lg leading-normal">
-                  {{ getPrintStatusNote(detail.status) }}
+                  {{ getPrintStatusNote(displayStatus) }}
                 </p>
               </div>
               <div class="text-right shrink-0">
@@ -1701,7 +1684,7 @@ export interface StatusErrorState {
                   {{ detail.confirmationCode }}
                 </div>
                 <div class="mt-1 inline-block px-2 py-0.5 border border-slate-800 text-xs font-bold uppercase rounded">
-                  {{ getStatusLabel(detail.status) }}
+                  {{ getStatusLabel(displayStatus) }}
                 </div>
                 <div class="text-xs text-slate-500 mt-1">
                   {{ i18n.pick('Ngày in:', 'Printed on:') }} {{ getCurrentPrintDate() }}
@@ -1710,7 +1693,7 @@ export interface StatusErrorState {
             </div>
 
             <!-- 2. THÔNG BÁO QUY ĐỊNH GIỮ PHÒNG (NẾU PENDING PAYMENT) -->
-            @if (detail.status === 'PendingPayment' && detail.holdExpiresAtUtc) {
+            @if (displayStatus === 'PendingPayment' && detail.holdExpiresAtUtc) {
               <div class="mb-4 p-2.5 border border-amber-300 bg-amber-50/50 rounded-lg text-xs text-amber-950">
                 <span class="font-bold uppercase tracking-wider text-xs">{{ i18n.pick('Hạn thanh toán giữ phòng:', 'Payment deadline:') }}</span>
                 <span class="font-bold ml-1">{{ formatAbsoluteDeadline(detail.holdExpiresAtUtc) }}</span>

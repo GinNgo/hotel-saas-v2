@@ -17,7 +17,7 @@ import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { BehaviorSubject, of, throwError } from 'rxjs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PromotionsPageComponent } from './promotions.page';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
@@ -33,6 +33,7 @@ describe('PromotionsPageComponent', () => {
   };
   let mockAlertService: {
     toastSuccess: ReturnType<typeof vi.fn>;
+    info: ReturnType<typeof vi.fn>;
   };
   let queryParams$: BehaviorSubject<Record<string, string>>;
 
@@ -61,6 +62,7 @@ describe('PromotionsPageComponent', () => {
     };
     mockAlertService = {
       toastSuccess: vi.fn(),
+      info: vi.fn(),
     };
 
     await TestBed.configureTestingModule({
@@ -112,12 +114,12 @@ describe('PromotionsPageComponent', () => {
     expect(brandsLink?.getAttribute('href')).toContain('/booking/brands');
   });
 
-  it('shows category filter tabs when deals exist and navigates with destinationKeyword (not search) in applyAndBook', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('shows category filter tabs when deals exist and navigates with destinationKeyword (not search) in applyAndBook', async () => {
     mockBookingService.getPromotions.mockReturnValue(of([sampleDeal]));
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
     const fixture = TestBed.createComponent(PromotionsPageComponent);
     fixture.detectChanges();
@@ -139,16 +141,14 @@ describe('PromotionsPageComponent', () => {
 
     const applyBtn = host.querySelector<HTMLButtonElement>('[data-testid="apply-deal-btn"]');
     expect(applyBtn).not.toBeNull();
-    try {
-      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
-      applyBtn!.click();
-      expect(writeText).toHaveBeenCalledWith('LUXE20');
-    } finally {
-      if (original) Object.defineProperty(navigator, 'clipboard', original);
-      else Reflect.deleteProperty(navigator, 'clipboard');
-    }
+    let finishCopy!: () => void;
+    const pending = new Promise<void>(resolve => { finishCopy = resolve; });
+    const writeText = vi.fn().mockReturnValue(pending);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    applyBtn!.click();
 
-    expect(mockAlertService.toastSuccess).toHaveBeenCalledTimes(1);
+    expect(writeText).toHaveBeenCalledExactlyOnceWith('LUXE20');
+    expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
     expect(navigateSpy).toHaveBeenCalledWith(['/booking/explore'], {
       queryParams: {
         promoCode: 'LUXE20',
@@ -158,6 +158,27 @@ describe('PromotionsPageComponent', () => {
     });
     const passedParams = navigateSpy.mock.calls[0][1]?.queryParams as Record<string, unknown>;
     expect(passedParams['search']).toBeUndefined();
+    finishCopy();
+    await vi.waitFor(() => expect(mockAlertService.toastSuccess).toHaveBeenCalledTimes(1));
+    expect(mockAlertService.info).not.toHaveBeenCalled();
+  });
+
+  it.each(['denied', 'unavailable', 'throws'])('retains the promo and offers manual copy when clipboard %s', async state => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const component = TestBed.createComponent(PromotionsPageComponent).componentInstance;
+    const writeText = vi.fn(() => {
+      if (state === 'throws') throw new Error('Clipboard blocked');
+      return Promise.reject(new DOMException('Denied', 'NotAllowedError'));
+    });
+    vi.stubGlobal('navigator', state === 'unavailable' ? {} : { clipboard: { writeText } });
+    component.applyAndBook(sampleDeal);
+    expect(navigate).toHaveBeenCalledWith(['/booking/explore'], {
+      queryParams: expect.objectContaining({ promoCode: 'LUXE20' }),
+    });
+    await vi.waitFor(() => expect(mockAlertService.info).toHaveBeenCalledWith(
+      expect.stringContaining('sao chép thủ công mã LUXE20'), expect.any(String)
+    ));
+    expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
   });
 
   it('separates booking expiry, eligible local nights and personal availability', () => {

@@ -12,7 +12,7 @@ import { CalculatePublicQuoteRequest, CreateGuestHoldRequest, GuestBookingDetail
 import { PublicStayContext, publicStayInterval, readPublicStay } from '../../core/models/public-stay-context';
 import { assignedGalleryPhotos, isSystemFallbackImageUrl, resolvePropertyGallery } from '../../core/utils/hotel-image.util';
 import type { PromotionDealDto, PublicRoomTypeDto } from '../../core/models/public-booking.model';
-import { hasQuoteTotal } from './public-quote.util';
+import { cancellationLabel, hasQuoteTotal } from './public-quote.util';
 import { FormFieldComponent, FormControlDirective } from '../../shared/components/form-field/form-field.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
@@ -516,10 +516,14 @@ type QuoteWithPromo = PublicQuoteDto;
                 <strong class="block text-lg tabular-nums">{{ quoteTotal() | vndCurrency }}</strong>
               </div>
             </section>
+            <p data-testid="mobile-hold-policy-reminder" class="lg:hidden text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
+              {{ cancellationPolicy() }} &bull; {{ i18n.pick('Hủy lượt giữ phòng chưa thanh toán:', 'Cancel an unpaid hold:') }}
+              <strong class="text-[var(--status-success-fg)]">0đ</strong>
+            </p>
             }
           }
           <!-- FORM CHECKOUT & TÓM TẮT ĐƠN ĐẶT PHÒNG -->
-          <form (ngSubmit)="confirmBooking()" [attr.aria-busy]="isSubmitting()" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-4 lg:gap-6 items-start text-sm [overflow-wrap:anywhere]">
+          <form (ngSubmit)="confirmBooking()" [attr.aria-busy]="isSubmitting()" class="pb-20 lg:pb-0 grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-4 lg:gap-6 items-start text-sm [overflow-wrap:anywhere]">
             <div class="min-w-0 space-y-4">
             <section class="bg-[var(--surface-card)] rounded-2xl p-4 sm:p-6 border border-[var(--border-subtle)] space-y-4">
               <div class="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
@@ -1069,7 +1073,7 @@ type QuoteWithPromo = PublicQuoteDto;
                       </span>
                     </div>
                     <ul class="space-y-0.5 leading-relaxed text-pretty">
-                      <li class="text-pretty">&bull; {{ i18n.pick('Miễn phí hủy đến', 'Free cancellation up to') }} <strong class="text-[var(--text-primary)]">{{ effectiveFreeCancellationHours() }}&nbsp;{{ i18n.pick('giờ', 'hours') }}</strong> {{ i18n.pick('trước giờ nhận\u00a0phòng', 'before check-in') }}</li>
+                      <li class="text-pretty">&bull; {{ cancellationPolicy() }}</li>
                       <li class="text-pretty">&bull; {{ i18n.pick('Phí hủy muộn sau thời hạn miễn phí:', 'Late cancellation fee:') }} <strong class="text-[var(--text-primary)]">{{ effectiveLateCancellationFeePercent() }}%</strong></li>
                       <li class="text-pretty">&bull; {{ i18n.pick('Hủy lượt giữ phòng chưa thanh toán:', 'Cancel an unpaid hold:') }} <strong class="text-[var(--status-success-fg)]">0đ</strong></li>
                     </ul>
@@ -1282,6 +1286,12 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   readonly isSubmitting = signal(false);
   readonly isCopied = signal(false);
   readonly quoteRemainingSeconds = signal(0);
+  private readonly quoteInterval = signal<ReturnType<typeof publicStayInterval> | null>(null);
+  readonly cancellationPolicy = computed(() => {
+    // Recheck the wall clock on the existing quote timer, including after a background tab resumes.
+    this.quoteRemainingSeconds();
+    return cancellationLabel(this.quoteInterval(), this.effectiveFreeCancellationHours(), this.i18n);
+  });
   readonly isQuoteExpired = signal(false);
   readonly showPhoneOtpModal = signal<boolean>(false);
   readonly verifiedFirebaseIdToken = signal<string | null>(null);
@@ -2077,6 +2087,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     this.failedImages.set(new Set());
     this.selectedRoom.set(null);
     this.quote.set(null);
+    this.quoteInterval.set(null);
     this.isQuoteExpired.set(false);
     this.quoteRemainingSeconds.set(0);
     this.clearQuoteTimer();
@@ -2141,10 +2152,12 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
               error: () => { /* Manual entry stays available when the catalog is offline. */ }
             });
           }
+          const interval = publicStayInterval(stay, property);
+          this.quoteInterval.set(interval);
           const quotePayload: CalculatePublicQuoteRequest = {
             propertySlug: params['propertySlug'],
             roomTypeId: params['roomTypeId'],
-            ...publicStayInterval(stay, property),
+            ...interval,
             ...(activePromo ? { promoCode: activePromo } : {})
           };
           return this.publicBookingService.calculateQuote(quotePayload);
@@ -2169,13 +2182,15 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
             this.promoError.set(msg);
             const property = this.property();
             if (property) {
+              const interval = publicStayInterval(stay, property);
               this.publicBookingService.calculateQuote({
                 propertySlug: params['propertySlug'],
                 roomTypeId: params['roomTypeId'],
-                ...publicStayInterval(stay, property)
+                ...interval
               }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
                 next: fallbackPrice => {
                   if (generation !== this.requestGeneration || !this.acceptPreviewPrice(fallbackPrice)) return;
+                  this.quoteInterval.set(interval);
                   this.quote.set(fallbackPrice);
                   this.loading.set(false);
                   this.startQuoteCountdown(fallbackPrice.expiresAtUtc);
@@ -2243,12 +2258,16 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     this.isApplyingPromo.set(true);
     this.promoError.set('');
 
-    defer(() => this.publicBookingService.calculateQuote({
-      propertySlug: params['propertySlug'],
-      roomTypeId: params['roomTypeId'],
-      ...publicStayInterval(stay, property),
-      ...(promoCode ? { promoCode } : {})
-    })).pipe(
+    let interval: ReturnType<typeof publicStayInterval>;
+    defer(() => {
+      interval = publicStayInterval(stay, property);
+      return this.publicBookingService.calculateQuote({
+        propertySlug: params['propertySlug'],
+        roomTypeId: params['roomTypeId'],
+        ...interval,
+        ...(promoCode ? { promoCode } : {})
+      });
+    }).pipe(
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: price => {
@@ -2266,6 +2285,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         }
         this.appliedPromoCode.set(resolvedCode);
         this.cancelPromoEdit();
+        this.quoteInterval.set(interval);
         this.quote.set(price);
         this.startQuoteCountdown(price.expiresAtUtc);
       },

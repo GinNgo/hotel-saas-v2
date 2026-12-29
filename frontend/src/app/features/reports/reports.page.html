@@ -90,7 +90,7 @@
         <dd class="amount">{{ data.totalRevenue | vndCurrency }}</dd>
         @if (comparison) {
           <span class="delta" [class]="getDeltaClass(revenueDelta())">
-            {{ formatDeltaPercent(revenueDelta()) }}
+            {{ formatDeltaPercent(revenueDelta(), comparison.previousPeriod.revenue) }}
           </span>
           @if (revenueDelta() !== null) {
             <span class="hint"> {{ 'reports.summary.vs' | t }}</span>
@@ -187,7 +187,7 @@
                   {{ row.previous == null ? '—' : row.money ? (row.previous | vndCurrency) : (row.previous | number) + row.unit }}
                 </td>
                 <td [class]="getDeltaClass(row.delta, row.key === 'cancellationRate')">
-                  {{ comparison ? formatDeltaPercent(row.delta) : '—' }}
+                  {{ comparison ? formatDeltaPercent(row.delta, row.previous) : '—' }}
                 </td>
               </tr>
             }

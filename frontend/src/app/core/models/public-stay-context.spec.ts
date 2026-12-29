@@ -31,6 +31,35 @@ describe('Public stay contract', () => {
     });
   });
 
+  it.each(['Daily', 'Overnight'])('advances an implicit %s stay when the five-minute lead crosses midnight in Vietnam', rentalType => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-31T23:55:00+07:00'));
+    const stay = readPublicStay({ rentalType });
+    expect(stay.checkInDate).toBe('2027-01-01');
+    expect(stay.checkOutDate).toBe('2027-01-02');
+    expect(publicStayInterval(stay, property).startAtUtc).toBe(
+      rentalType === 'Daily' ? '2027-01-01T07:00:00.000Z' : '2027-01-01T14:00:00.000Z'
+    );
+  });
+
+  it('keeps the last eligible same-day arrival before the Vietnam midnight cutoff', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-29T23:54:59+07:00'));
+    const stay = readPublicStay({});
+    expect(stay.checkInDate).toBe('2026-12-29');
+    expect(publicStayInterval(stay, property).startAtUtc).toBe('2026-12-29T16:59:59.000Z');
+  });
+
+  it('keeps explicit dates at 23:58 and rejects an expired arrival instead of silently moving it', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-12-29T23:58:00+07:00'));
+    expect(readPublicStay({}).checkInDate).toBe('2026-12-30');
+    const explicit = readPublicStay({ checkInDate: '2026-12-29', checkOutDate: '2026-12-30' });
+    expect(explicit.checkInDate).toBe('2026-12-29');
+    expect(() => publicStayInterval(explicit, property)).toThrow(/đã qua/);
+    expect(readPublicStay({ checkInDate: '2027-02-12' }).checkInDate).toBe('2027-02-12');
+  });
+
   it('normalizes legacy hours and crosses midnight correctly', () => {
     const stay = readPublicStay({ ...params(), rentalType: 'Hourly', hours: '4', checkInTime: '23:00' });
     expect(stay.guests).toBe(4);

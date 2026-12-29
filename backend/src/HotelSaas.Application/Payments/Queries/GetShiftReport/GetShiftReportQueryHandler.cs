@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
+using HotelSaas.Application.Common.Validation;
 using HotelSaas.Application.Payments.DTOs;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -113,12 +114,14 @@ public sealed class GetShiftReportQueryHandler : IRequestHandler<GetShiftReportQ
                 break;
             case ShiftType.Night:
                 shiftName = "Ca 3 - Đêm (22:00 - 06:00 sáng hôm sau)";
+                BusinessDateRange.EnsureSupportedBounds(from: null, to: targetDate);
                 startVn = targetDate.ToDateTime(new TimeOnly(22, 0, 0));
                 endVn = targetDate.AddDays(1).ToDateTime(new TimeOnly(6, 0, 0));
                 break;
             case ShiftType.Morning:
             default:
                 shiftName = "Ca 1 - Sáng (06:00 - 14:00)";
+                BusinessDateRange.EnsureSupportedBounds(from: targetDate, to: null);
                 startVn = targetDate.ToDateTime(new TimeOnly(6, 0, 0));
                 endVn = targetDate.ToDateTime(new TimeOnly(14, 0, 0));
                 break;

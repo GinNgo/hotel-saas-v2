@@ -44,7 +44,7 @@ import { AdminList, AdminListControlsComponent } from '../admin-list-controls';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 max-w-7xl mx-auto pb-12">
+    <div class="space-y-4 sm:space-y-6 max-w-7xl mx-auto pb-12">
       <app-page-header
         [title]="'adminBanners.title' | t"
         [subtitle]="'adminBanners.subtitle' | t"
@@ -68,14 +68,14 @@ import { AdminList, AdminListControlsComponent } from '../admin-list-controls';
       </app-page-header>
 
       @if (!isLoading() && !loadFailed()) {
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <app-stat-card [title]="'adminBanners.totalBanners' | t" [value]="banners().length" variant="indigo">
+        <div class="grid grid-cols-3 gap-2 sm:gap-4">
+          <app-stat-card class="adaptive [overflow-wrap:anywhere]" [title]="'adminBanners.totalBanners' | t" [value]="banners().length" variant="indigo">
             <i icon class="pi pi-megaphone text-lg" aria-hidden="true"></i>
           </app-stat-card>
-          <app-stat-card [title]="'adminBanners.activeBanners' | t" [value]="activeCount()" variant="emerald">
+          <app-stat-card class="adaptive [overflow-wrap:anywhere]" [title]="'adminBanners.activeBanners' | t" [value]="activeCount()" variant="emerald">
             <i icon class="pi pi-check-circle text-lg" aria-hidden="true"></i>
           </app-stat-card>
-          <app-stat-card [title]="'adminBanners.targetedBanners' | t" [value]="targetedCount()" variant="amber">
+          <app-stat-card class="adaptive [overflow-wrap:anywhere]" [title]="'adminBanners.targetedBanners' | t" [value]="targetedCount()" variant="amber">
             <i icon class="pi pi-bullseye text-lg" aria-hidden="true"></i>
           </app-stat-card>
         </div>
@@ -95,16 +95,16 @@ import { AdminList, AdminListControlsComponent } from '../admin-list-controls';
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700">
           <app-empty-state
             iconClass="pi pi-megaphone"
-            title="Chưa có System Banner nào"
-            description="Tạo banner đầu tiên để thông báo bảo trì hệ thống hoặc quảng bá nâng cấp gói dịch vụ."
-            actionLabel="Tạo Banner mới"
+            [title]="'adminBanners.emptyTitle' | t"
+            [description]="vi() ? 'Tạo banner đầu tiên để thông báo bảo trì hệ thống hoặc giới thiệu gói dịch vụ.' : 'Create a banner to announce system maintenance or promote a subscription plan.'"
+            [actionLabel]="'adminBanners.createBanner' | t"
             actionIcon="pi pi-plus"
             (actionClick)="openCreateModal()"
           />
         </div>
       } @else {
         <app-admin-list-controls [controls]="list"
-          [placeholder]="vi() ? 'Tìm tiêu đề, mã gói, liên kết' : 'Search title, plan code, link'" />
+          [placeholder]="vi() ? 'Tiêu đề, gói, liên kết' : 'Search title, plan code, link'" />
         @if (list.rows().length === 0) {
           <app-empty-state [title]="'common.noResults' | t" description=""
             [actionLabel]="'common.clear' | t" (actionClick)="list.reset()" />
@@ -264,19 +264,20 @@ import { AdminList, AdminListControlsComponent } from '../admin-list-controls';
       <div
         role="dialog"
         aria-modal="true"
+        [attr.aria-busy]="isSaving()"
         aria-labelledby="banner-modal-title"
         cdkTrapFocus
         [cdkTrapFocusAutoCapture]="true"
         (click)="closeModal()"
-        class="fixed inset-0 z-[65] !m-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+        class="fixed inset-0 z-[65] !m-0 flex flex-col items-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto overscroll-contain"
       >
         <div
           (click)="$event.stopPropagation()" [attr.inert]="isSaving() ? '' : null"
-          class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-xl overflow-hidden my-8"
+          class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-xl shrink-0 overflow-hidden my-auto"
         >
           <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
             <h2 id="banner-modal-title" class="text-base font-bold text-slate-900 dark:text-slate-100">
-              {{ editingId() ? 'Cập nhật System Banner' : 'Tạo System Banner mới' }}
+              {{ (editingId() ? 'adminBanners.editBanner' : 'adminBanners.createBanner') | t }}
             </h2>
             <button
               type="button"
@@ -295,7 +296,7 @@ import { AdminList, AdminListControlsComponent } from '../admin-list-controls';
                 id="banner-title"
                 type="text"
                 [(ngModel)]="formTitle"
-                placeholder="VD: Nâng cấp gói Pro mở khóa thanh toán VNPay tự động"
+                placeholder="Ví dụ thông báo lịch bảo trì"
                 class="w-full min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -380,7 +381,7 @@ import { AdminList, AdminListControlsComponent } from '../admin-list-controls';
               [disabled]="busy()"
               class="min-h-11 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
             >
-              {{ isSaving() ? 'Đang lưu...' : 'Lưu Banner' }}
+              {{ isSaving() ? 'Đang lưu...' : 'Lưu banner' }}
             </button>
           </div>
         </div>

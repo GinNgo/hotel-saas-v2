@@ -77,7 +77,8 @@ describe('LoginPage security & accessibility', () => {
     fixture.detectChanges();
     const page = fixture.componentInstance;
     page.setPortal('admin');
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    if (mode !== 'explicit') page.returnUrl.set('/rooms?floor=2');
     const q3 = { tenantId: 't1', propertyId: 'q3', propertyCode: 'CN-Q3' };
     const main = { tenantId: mode === 'two-tenants' ? 't2' : 't1', propertyId: 'q1', propertyCode: 'MAIN' };
     const owner = { tenantId: 't1', propertyId: null, isTenantWide: true };
@@ -97,8 +98,52 @@ describe('LoginPage security & accessibility', () => {
       expect(logout).toHaveBeenCalledOnce();
       expect(navigate).not.toHaveBeenCalled();
     } else {
-      expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+      expect(navigate).toHaveBeenCalledExactlyOnceWith(mode === 'explicit' ? '/dashboard' : '/rooms?floor=2');
     }
+  });
+
+  it.each([
+    ['/rooms?floor=2#list', '/rooms?floor=2#list'],
+    ['//example.org', '/dashboard']
+  ])('resumes %s only after the branch selector confirms a context', (returnUrl, expected) => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.setPortal('admin');
+    page.returnUrl.set(returnUrl);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const branches = ['a', 'b'].map(propertyId => ({ tenantId: 't1', propertyId }));
+    const auth = TestBed.inject(AuthService);
+    Object.assign(auth, { memberships: branches });
+    googleLogin.mockReturnValue(of({ user: { globalRole: 'TenantStaff' }, memberships: branches }));
+    page.handleGoogleCredential('staff');
+    expect(page.showBranchSelector()).toBe(true);
+    expect(navigate).not.toHaveBeenCalled();
+    page.onBranchSelected(auth.memberships[0]);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(expected);
+  });
+
+  it('waits for branch activation before returning to the original route after password login', () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.setPortal('admin');
+    page.returnUrl.set('/rooms?floor=2');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    const switched = new Subject<void>();
+    const switchContext = vi.fn(() => switched.asObservable());
+    Object.assign(TestBed.inject(AuthService), { switchContext });
+    login.mockReturnValue(of({
+      user: { globalRole: 'TenantStaff' },
+      memberships: [{ tenantId: 't1', propertyId: 'q3', propertyCode: 'CN-Q3' }]
+    }));
+    page.loginForm.setValue({ email: 'staff@example.org', password: 'synthetic', rememberMe: false });
+    page.onSubmit();
+    expect(switchContext).toHaveBeenCalledExactlyOnceWith('q3');
+    expect(navigate).not.toHaveBeenCalled();
+    switched.next();
+    switched.complete();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/rooms?floor=2');
   });
 
   it('signs an owner into management via Google with the selected session duration', () => {

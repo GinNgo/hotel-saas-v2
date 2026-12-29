@@ -294,6 +294,22 @@ describe('SubscriptionsPage — SePay VietQR & VNPay Feature Flag', () => {
     expect(mockSubscriptionService.upgradeSubscription).not.toHaveBeenCalled();
   });
 
+  it('shows the actual usage above quota and preserves full and unlimited states', () => {
+    fixture.detectChanges();
+    component.currentSub.set({
+      ...samplePendingSub, currentRoomCount: 30, maxRoomsAllowed: 15,
+      currentPropertyCount: 8, maxPropertiesAllowed: 1, currentStaffCount: 3, maxStaffAllowed: 3
+    });
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Đã dùng 200%');
+    expect(text).toContain('Đã dùng 800%');
+    expect(text).toContain('Đã dùng 100%');
+    expect(text).toContain('Đã vượt hạn mức phòng (30/15)');
+    expect(text).toContain('Đã vượt hạn mức cơ sở (8/1)');
+    expect(component.computeQuotaUtilizationPercent(5, null)).toBeNull();
+  });
+
   it('labels expiry, grace, disabled status and warnings for each finite quota', () => {
     vi.setSystemTime(new Date('2026-11-29T00:00:00Z'));
     fixture.detectChanges();
