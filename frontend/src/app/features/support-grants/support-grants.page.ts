@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
+import { I18nService } from '../../core/i18n';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
@@ -53,8 +54,8 @@ import { AlertService } from '../../core/services/alert.service';
   template: `
     <div class="space-y-6 max-w-7xl mx-auto pb-12">
       <app-page-header
-        title="Ủy quyền Hỗ trợ Kỹ thuật Tạm thời (Support Access Grants)"
-        subtitle="Kiểm soát minh bạch theo chuẩn SDD-05 D24: Chủ sở hữu cấp phép giới hạn thời gian (15 phút - 72 giờ), thu hồi tức thì và theo dõi toàn bộ nhật ký truy cập."
+        [title]="locale() === 'en' ? 'Temporary support access' : 'Quyền hỗ trợ tạm thời'"
+        [subtitle]="locale() === 'en' ? 'Grant access for 15 minutes to 72 hours. Review the access log or revoke access at any time.' : 'Cấp quyền cho kỹ thuật viên từ 15 phút đến 72 giờ. Bạn có thể xem nhật ký truy cập và thu hồi quyền bất cứ lúc nào.'"
       >
         <button
           type="button"
@@ -70,7 +71,7 @@ import { AlertService } from '../../core/services/alert.service';
           class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-xs cursor-pointer"
         >
           <i class="pi pi-key" aria-hidden="true"></i>
-          <span>Cấp quyền Hỗ trợ mới</span>
+          <span>{{ locale() === 'en' ? 'Grant access' : 'Cấp quyền hỗ trợ' }}</span>
         </button>
       </app-page-header>
 
@@ -81,7 +82,7 @@ import { AlertService } from '../../core/services/alert.service';
         <app-stat-card title="Đã thu hồi / Hết hạn" [value]="inactiveCount()" variant="slate">
           <i icon class="pi pi-history text-lg" aria-hidden="true"></i>
         </app-stat-card>
-        <app-stat-card title="Hoạt động gần đây" [value]="auditLogs().length" variant="indigo">
+        <app-stat-card [title]="locale() === 'en' ? 'Log entries' : 'Sự kiện đã ghi nhận'" [value]="auditLogs().length" variant="indigo">
           <i icon class="pi pi-list-check text-lg" aria-hidden="true"></i>
         </app-stat-card>
       </div>
@@ -89,8 +90,8 @@ import { AlertService } from '../../core/services/alert.service';
       <!-- Grants List -->
       <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 overflow-hidden shadow-2xs">
         <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between flex-wrap gap-2">
-          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Danh sách Quyền truy cập Hỗ trợ</h2>
-          <span class="text-xs text-slate-500 dark:text-slate-400">Chỉ Chủ sở hữu (Owner) mới có quyền cấp hoặc thu hồi</span>
+          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ locale() === 'en' ? 'Access grants' : 'Danh sách quyền hỗ trợ' }}</h2>
+          <span class="text-xs text-slate-500 dark:text-slate-400">{{ locale() === 'en' ? 'Only the owner can grant or revoke access.' : 'Chỉ chủ sở hữu có thể cấp hoặc thu hồi quyền.' }}</span>
         </div>
 
         @if (isLoading()) {
@@ -111,19 +112,19 @@ import { AlertService } from '../../core/services/alert.service';
             <select aria-label="Phạm vi quyền hỗ trợ" [ngModel]="grantScope()" (ngModelChange)="grantScope.set($event)"
               class="min-h-11 rounded-lg border border-slate-200 bg-transparent px-3 text-sm dark:border-slate-700">
               <option value="">Mọi phạm vi</option>
-              <option value="READ_ONLY">Chỉ đọc tổng quan</option>
-              <option value="DIAGNOSTIC">Chẩn đoán kỹ thuật</option>
+              <option value="READ_ONLY">{{ scopeLabel('READ_ONLY') }}</option>
+              <option value="DIAGNOSTIC">{{ scopeLabel('DIAGNOSTIC') }}</option>
             </select>
           </div>
-          <app-list-controls [list]="grantList" [live]="true" placeholder="Tìm nhân viên hỗ trợ hoặc lý do" />
+          <app-list-controls [list]="grantList" [live]="true" placeholder="Nhân viên, lý do" />
           @if (grants().length && !grantList.count()) {
             <p class="px-4 py-3 text-sm" role="status">Không có quyền hỗ trợ phù hợp.</p>
           } @else if (grants().length === 0) {
           <app-empty-state
             iconClass="pi pi-shield"
-            title="Chưa cấp quyền hỗ trợ kỹ thuật nào"
-            description="Dữ liệu khách sạn của bạn được bảo vệ Fail-Closed. Chỉ cấp Support Grant khi cần đội ngũ kỹ thuật nền tảng hỗ trợ chẩn đoán sự cố."
-            actionLabel="Cấp quyền Hỗ trợ"
+            [title]="locale() === 'en' ? 'No access granted yet' : 'Chưa cấp quyền hỗ trợ'"
+            [description]="locale() === 'en' ? 'Grant access only when a technician needs to investigate an issue.' : 'Chỉ cấp quyền truy cập khi cần kỹ thuật viên kiểm tra sự cố.'"
+            [actionLabel]="locale() === 'en' ? 'Grant access' : 'Cấp quyền hỗ trợ'"
             actionIcon="pi pi-plus"
             (actionClick)="openCreateModal()"
           />
@@ -142,7 +143,7 @@ import { AlertService } from '../../core/services/alert.service';
                     [color]="g.isCurrentlyActive ? 'emerald' : g.status === 'REVOKED' ? 'rose' : 'slate'"
                   />
                 </div>
-                <div class="font-mono font-bold text-indigo-700 dark:text-indigo-300">{{ g.scope }}</div>
+                <div class="font-mono font-bold text-indigo-700 dark:text-indigo-300">{{ scopeLabel(g.scope) }}</div>
                 <div class="text-slate-600 dark:text-slate-300">{{ g.reason }}</div>
                 <div class="flex items-center justify-between pt-1">
                   <span class="font-mono tabular-nums text-slate-500">{{ g.expiresAtUtc | businessDateTime }}</span>
@@ -181,7 +182,7 @@ import { AlertService } from '../../core/services/alert.service';
                       <div class="font-semibold text-slate-900 dark:text-slate-100">{{ g.targetSupportName }}</div>
                       <div class="text-xs text-slate-500 dark:text-slate-400">{{ g.targetSupportEmail }}</div>
                     </td>
-                    <td class="py-3.5 px-4 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300">{{ g.scope }}</td>
+                    <td class="py-3.5 px-4 font-mono text-xs font-bold text-indigo-700 dark:text-indigo-300">{{ scopeLabel(g.scope) }}</td>
                     <td class="py-3.5 px-4 text-xs max-w-xs">{{ g.reason }}</td>
                     <td class="py-3.5 px-4 text-xs whitespace-nowrap font-mono tabular-nums">{{ g.expiresAtUtc | businessDateTime }}</td>
                     <td class="py-3.5 px-4">
@@ -226,7 +227,7 @@ import { AlertService } from '../../core/services/alert.service';
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Tìm kiếm trong tối đa 100 hoạt động hỗ trợ gần nhất.</p>
         </div>
 
-        <app-list-controls [list]="auditList" [live]="true" placeholder="Tìm người dùng, thao tác, đường dẫn, IP" />
+        <app-list-controls [list]="auditList" [live]="true" placeholder="Người dùng, thao tác, IP" />
         @if (auditList.count() === 0) {
           <p class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">{{ auditList.search() ? 'Không có kết quả phù hợp.' : 'Chưa có sự kiện nào được ghi nhận.' }}</p>
         } @else {
@@ -237,8 +238,8 @@ import { AlertService } from '../../core/services/alert.service';
                   <th [appListSort]="auditList" field="createdAtUtc" class="py-0 px-4">Thời gian (UTC+7)</th>
                   <th [appListSort]="auditList" field="action" class="py-0 px-4">Hành động</th>
                   <th [appListSort]="auditList" field="actorEmail" class="py-0 px-4">Người thực hiện</th>
-                  <th scope="col" class="py-3 px-4">Resource Path</th>
-                  <th scope="col" class="py-3 px-4">IP Address</th>
+                  <th scope="col" class="py-3 px-4">{{ locale() === 'en' ? 'Resource path' : 'Đường dẫn truy cập' }}</th>
+                  <th scope="col" class="py-3 px-4">{{ locale() === 'en' ? 'IP address' : 'Địa chỉ IP' }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
@@ -274,11 +275,11 @@ import { AlertService } from '../../core/services/alert.service';
       >
         <div
           (click)="$event.stopPropagation()"
-          class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg overflow-hidden"
+          class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-lg max-h-full overflow-y-auto overscroll-contain"
         >
           <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
             <h2 id="grant-modal-title" class="text-base font-bold text-slate-900 dark:text-slate-100">
-              Cấp quyền Hỗ trợ Kỹ thuật Tạm thời
+              {{ locale() === 'en' ? 'Grant temporary access' : 'Cấp quyền hỗ trợ tạm thời' }}
             </h2>
             <button
               type="button"
@@ -293,7 +294,7 @@ import { AlertService } from '../../core/services/alert.service';
           <div class="p-6 space-y-4">
             <div>
               <label for="support-user-select" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Nhân sự Hỗ trợ Nền tảng *
+                {{ locale() === 'en' ? 'Technician' : 'Kỹ thuật viên' }} *
               </label>
               <app-searchable-select
                 controlId="support-user-select"
@@ -313,8 +314,8 @@ import { AlertService } from '../../core/services/alert.service';
                   [(ngModel)]="selectedScope"
                   class="w-full min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 >
-                  <option value="READ_ONLY">READ_ONLY (Chỉ đọc tổng quan)</option>
-                  <option value="DIAGNOSTIC">DIAGNOSTIC (Chẩn đoán kỹ thuật)</option>
+                  <option value="READ_ONLY">{{ scopeLabel('READ_ONLY') }}</option>
+                  <option value="DIAGNOSTIC">{{ scopeLabel('DIAGNOSTIC') }}</option>
                 </select>
               </div>
 
@@ -325,11 +326,12 @@ import { AlertService } from '../../core/services/alert.service';
                   [(ngModel)]="durationMinutes"
                   class="w-full min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 >
-                  <option [ngValue]="30">30 phút</option>
-                  <option [ngValue]="120">2 giờ</option>
-                  <option [ngValue]="480">8 giờ</option>
-                  <option [ngValue]="1440">24 giờ</option>
-                  <option [ngValue]="4320">72 giờ (tối đa)</option>
+                  <option [ngValue]="15">{{ locale() === 'en' ? '15 minutes' : '15 phút' }}</option>
+                  <option [ngValue]="30">{{ locale() === 'en' ? '30 minutes' : '30 phút' }}</option>
+                  <option [ngValue]="120">{{ locale() === 'en' ? '2 hours' : '2 giờ' }}</option>
+                  <option [ngValue]="480">{{ locale() === 'en' ? '8 hours' : '8 giờ' }}</option>
+                  <option [ngValue]="1440">{{ locale() === 'en' ? '24 hours' : '24 giờ' }}</option>
+                  <option [ngValue]="4320">{{ locale() === 'en' ? '72 hours (maximum)' : '72 giờ (tối đa)' }}</option>
                 </select>
               </div>
             </div>
@@ -340,7 +342,7 @@ import { AlertService } from '../../core/services/alert.service';
                 id="grant-reason"
                 rows="3"
                 [(ngModel)]="grantReason"
-                placeholder="VD: Kiểm tra cấu hình đồng bộ VNPay IPN và nhật ký hóa đơn chi nhánh 1"
+                [placeholder]="locale() === 'en' ? 'Example: Investigate a missing payment at branch 1' : 'Ví dụ: Kiểm tra giao dịch chưa ghi nhận tại chi nhánh 1'"
                 class="w-full px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
               ></textarea>
             </div>
@@ -369,6 +371,7 @@ import { AlertService } from '../../core/services/alert.service';
   `
 })
 export class SupportGrantsPage implements OnInit {
+  protected readonly locale = inject(I18nService).locale;
   private readonly governanceService = inject(PlatformGovernanceService);
   private readonly alertService = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
@@ -399,7 +402,7 @@ export class SupportGrantsPage implements OnInit {
     { key: 'status', label: 'Trạng thái', value: row => this.grantLabel(row) },
     { key: 'expiresAtUtc', label: 'Hết hạn', value: row => row.expiresAtUtc },
   ],
-    row => [row.targetSupportEmail, row.targetSupportName, row.reason, row.scope, this.grantLabel(row)].join(' '),
+    row => [row.targetSupportEmail, row.targetSupportName, row.reason, row.scope, this.scopeLabel(row.scope), this.grantLabel(row)].join(' '),
     () => [this.grantStatus(), this.grantScope()]);
   readonly auditLogs = signal<SupportAuditLogDto[]>([]);
   readonly auditList = new LocalListService(this.auditLogs, [
@@ -436,6 +439,12 @@ export class SupportGrantsPage implements OnInit {
     if (this.showCreateModal() && !this.isSaving()) {
       this.showCreateModal.set(false);
     }
+  }
+
+  protected scopeLabel(scope: string): string {
+    if (scope === 'READ_ONLY') return this.locale() === 'en' ? 'View overview only' : 'Chỉ xem tổng quan';
+    if (scope === 'DIAGNOSTIC') return this.locale() === 'en' ? 'Technical diagnostics' : 'Chẩn đoán kỹ thuật';
+    return scope;
   }
 
   ngOnInit(): void {

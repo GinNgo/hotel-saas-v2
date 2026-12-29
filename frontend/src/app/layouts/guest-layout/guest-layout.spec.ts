@@ -214,14 +214,14 @@ describe('Marketplace guest header', () => {
     expect(shortcut()).toBeNull();
   });
 
-  it('uses conditional mobile sticky bar clearance on #booking-content instead of unconditional pb-24 (F20)', () => {
+  it('leaves mobile bar clearance to each booking page (F20)', () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const contentWrapper = element.querySelector('#booking-content');
     const footer = element.querySelector('footer');
     expect(contentWrapper?.className).toContain('pb-10');
-    expect(contentWrapper?.className).toContain("has-[[data-testid='mobile-sticky-quote-bar']]:pb-28");
+    expect(contentWrapper?.className).not.toContain("has-[[data-testid='mobile-sticky-quote-bar']]:pb-28");
     expect(contentWrapper?.className).toContain('print:pb-0');
     expect(contentWrapper?.className).not.toContain('pb-24');
     expect(footer?.className).toContain('pb-20');

@@ -814,7 +814,7 @@ export class LoginPage implements OnInit {
         next: () => {
           this.loading.set(false);
           this.notification.success('Đã vào chi nhánh ' + (branch.propertyName || branch.propertyCode));
-          void this.router.navigate(['/dashboard']);
+          this.navigateToReturnUrl(this.returnUrl(), '/dashboard');
         },
         error: () => this.branchLoginFailed()
       });
@@ -828,7 +828,7 @@ export class LoginPage implements OnInit {
 
   onBranchSelected(_membership: UserMembershipDto): void {
     this.showBranchSelector.set(false);
-    void this.router.navigate(['/dashboard']);
+    this.navigateToReturnUrl(this.returnUrl(), '/dashboard');
   }
 
   onBranchSelectCancelled(): void {

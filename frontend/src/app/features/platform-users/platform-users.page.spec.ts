@@ -238,6 +238,15 @@ describe('PlatformUsersPage — SuperAdmin Platform Users & Admin Management', (
     expect(text).toContain('Golden Hospitality Group');
   });
 
+  it('keeps all account counts and filters available in the compact summary', () => {
+    const root: HTMLElement = fixture.nativeElement;
+    const values = Array.from(root.querySelectorAll('app-stat-card .stat-value'), node => node.textContent?.trim());
+    expect(values).toEqual(['18', '2', '7', '9']);
+    expect(root.querySelector('app-stat-card')?.textContent).toContain('16 hoạt động • 2 đã khóa');
+    expect(root.querySelector<HTMLInputElement>('#platform-user-search')?.placeholder).toBe('Họ tên, email, SĐT');
+    expect(root.querySelector('#platform-user-sort')).not.toBeNull();
+  });
+
   it('2. filters platform users by role and search keyword', () => {
     getPlatformUsersSpy.mockClear();
 

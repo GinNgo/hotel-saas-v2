@@ -39,11 +39,14 @@ export async function login(page: Page, role: string, returnUrl?: string, rememb
   }
   expect(result.ok(), `POST /api/auth/login returned HTTP ${result.status()}`).toBeTruthy();
   const auth = await result.json() as {
-    memberships?: { propertyId?: string }[];
     user?: { globalRole?: string };
   };
-  if ((auth.memberships?.filter(m => m.propertyId).length ?? 0) > 1) {
-    const dialog = page.locator('app-context-selector-dialog');
+  // Owners can receive the list of branches after login. A unique main branch
+  // may also be selected automatically, even with multiple memberships.
+  const dialog = page.getByRole('dialog', { name: 'Chọn chi nhánh làm việc' });
+  await expect.poll(async () => !/\/auth\/login/.test(page.url()) || await dialog.isVisible(),
+    { message: 'Login must navigate or ask for a branch' }).toBe(true);
+  if (await dialog.isVisible()) {
     const targetBtn = role === 'OWNER'
       ? dialog.getByRole('button', { name: /Tổng quan toàn chuỗi/ }).first()
       : dialog.getByRole('button').filter({ hasText: fixture(`E2E_${role}_BRANCH_NAME`) }).first();

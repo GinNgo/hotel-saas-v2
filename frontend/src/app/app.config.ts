@@ -1,7 +1,7 @@
 import { ApplicationConfig, ErrorHandler, LOCALE_ID, effect, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
 import { ExperienceFlagsService } from './core/services/experience-flags.service';
 import { I18nService } from './core/i18n/i18n.service';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withRouterConfig } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { provideAnimationsAsync } from '@angular/platform-browser/animations/async';
 import { PrimeNG, providePrimeNG } from 'primeng/config';
@@ -58,7 +58,8 @@ export const appConfig: ApplicationConfig = {
     { provide: ErrorHandler, useClass: ClientErrorTelemetryHandler },
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideAppInitializer(() => inject(ExperienceFlagsService).load()),
-    provideRouter(routes),
+    // Preserve the previous history entry when a user cancels Back on a dirty form.
+    provideRouter(routes, withRouterConfig({ canceledNavigationResolution: 'computed' })),
     provideHttpClient(
       withInterceptors([
         correlationInterceptor,

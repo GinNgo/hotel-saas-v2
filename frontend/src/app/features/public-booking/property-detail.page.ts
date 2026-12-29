@@ -12,7 +12,8 @@ import { PublicBookingService } from '../../core/services/public-booking.service
 import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
 import { PublicPropertyDto, PublicQuoteDto, PublicRoomTypeAvailabilityDto, RentalType, PropertyReviewsSummaryDto, GuestReviewDto, PropertyReviewFilters } from '../../core/models/public-booking.model';
 import { PublicStayContext, publicStayInterval, readPublicStay } from '../../core/models/public-stay-context';
-import { hasQuoteTotal } from './public-quote.util';
+import { cancellationLabel, hasQuoteTotal } from './public-quote.util';
+import { tryCopyText } from './public-clipboard.util';
 import { BookingDatePickerComponent, BreadcrumbComponent, GalleryPhotoItem, PhotoGalleryModalComponent, PaginationComponent, EmptyStateComponent } from '../../shared';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { hotelImageSrcset, isSystemFallbackImageUrl, resolvePropertyGallery, resolveRoomThumbnail } from '../../core/utils';
@@ -647,7 +648,7 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
                     </span>
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--surface-card)] text-[var(--text-primary)] font-semibold">
                       <i class="pi pi-shield text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                      <span>{{ i18n.pick('Miễn phí hủy trước', 'Free cancellation up to') }} {{ freeCancellationHours() }} {{ i18n.pick('giờ', freeCancellationHours() === 1 ? 'hour before check-in' : 'hours before check-in') }}</span>
+                      <span>{{ cancellationPolicy() }}</span>
                     </span>
                   </div>
                   <p class="text-xs text-[var(--text-secondary)]">
@@ -937,6 +938,14 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
                       <span class="text-[var(--border-strong)]" aria-hidden="true">|</span>
                       <span class="font-sans font-semibold text-[var(--brand-primary)]">{{ copiedCoordinates() ? i18n.pick('Đã sao chép!', 'Copied!') : i18n.pick('Sao chép', 'Copy') }}</span>
                     </button>
+                    <span role="status" class="text-xs text-[var(--text-secondary)] break-words" [class.sr-only]="!manualCoordinates()">
+                      @if (manualCoordinates()) {
+                        {{ i18n.pick('Không thể tự động sao chép. Hãy sao chép thủ công tọa độ', 'Automatic copying is unavailable. Copy these coordinates manually') }}
+                        <span class="select-all font-mono">{{ manualCoordinates() }}</span>
+                      } @else if (copiedCoordinates()) {
+                        {{ i18n.pick('Đã sao chép tọa độ.', 'Coordinates copied.') }}
+                      }
+                    </span>
                   }
                   <a
                     [href]="googleMapsDirectionsUrl()"
@@ -1404,7 +1413,9 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
                     <span>{{ i18n.pick('Chính sách hủy & giữ phòng', 'Cancellation and hold policy') }}</span>
                   </div>
                   <ul class="space-y-0.5 text-xs text-[var(--text-secondary)] leading-relaxed">
-                    <li>&bull; {{ i18n.pick('Miễn phí hủy trước', 'Free cancellation up to') }} <strong class="text-[var(--text-primary)]">{{ price.freeCancellationHoursBeforeCheckIn ?? (stay().rentalType === 'Hourly' ? 2 : 24) }} {{ i18n.pick('giờ', price.freeCancellationHoursBeforeCheckIn === 1 ? 'hour' : 'hours') }}</strong> {{ i18n.pick('trước giờ nhận phòng', 'before check-in') }}</li>
+                    @if (!stale) {
+                      <li>&bull; <strong class="text-[var(--text-primary)]">{{ cancellationPolicy() }}</strong></li>
+                    }
                     <li>&bull; {{ i18n.pick('Phí hủy muộn sau thời hạn:', 'Late cancellation fee') }} <strong class="text-[var(--text-primary)]">{{ price.lateCancellationFeePercent ?? 30 }}%</strong></li>
                     <li>&bull; {{ i18n.pick('Hủy lượt giữ phòng chưa thanh toán:', 'Cancellation of unpaid holds') }} <strong class="text-[var(--status-success-fg)]">0đ</strong></li>
                   </ul>
@@ -1521,7 +1532,7 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
         <!-- MOBILE STICKY QUOTE & CTA BAR -->
         <div
           data-testid="mobile-sticky-quote-bar"
-          class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-luxury"
+          class="lg:hidden sticky bottom-0 -mx-4 sm:-mx-6 z-30 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-luxury"
         >
           <div class="max-w-7xl mx-auto space-y-2">
             @if (autoSwitchedRoomNotice(); as roomNotice) {
@@ -1754,6 +1765,9 @@ export class PropertyDetailPageComponent implements OnInit {
     return this.i18n.isEnglish() ? (PROPERTY_ERRORS_EN[message] ?? message) : message;
   });
   readonly copiedCoordinates = signal(false);
+  readonly manualCoordinates = signal('');
+  private coordinateCopyId = 0;
+  private coordinateCopyTimer?: ReturnType<typeof setTimeout>;
   readonly reviewsSummary = signal<PropertyReviewsSummaryDto | null>(null);
   readonly reviews = computed<GuestReviewDto[]>(() => this.reviewsSummary()?.reviews ?? []);
   readonly reviewsLoading = signal(false);
@@ -1875,6 +1889,11 @@ export class PropertyDetailPageComponent implements OnInit {
   readonly freeCancellationHours = computed<number>(
     () => this.quote()?.freeCancellationHoursBeforeCheckIn ?? (this.stay().rentalType === 'Hourly' ? 2 : 24)
   );
+  readonly cancellationPolicy = computed(() => {
+    // Recheck the wall clock on the existing quote timer, including after a background tab resumes.
+    this.quoteRemainingSeconds();
+    return cancellationLabel(this.quoteInterval(), this.freeCancellationHours(), this.i18n);
+  });
   readonly lateCancellationFeePercent = computed<number>(
     () => this.quote()?.lateCancellationFeePercent ?? 30
   );
@@ -1941,6 +1960,7 @@ export class PropertyDetailPageComponent implements OnInit {
 
     this.registerViewportListeners();
     this.destroyRef.onDestroy(() => {
+      clearTimeout(this.coordinateCopyTimer);
       this.clearComparison();
       this.clearStayRecheckTimer();
       this.clearQuoteCountdownTimer();
@@ -2042,13 +2062,26 @@ export class PropertyDetailPageComponent implements OnInit {
     return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.latitude},${p.longitude}&utm_campaign=gmp_git_agentskills_v1`;
   });
 
-  copyCoordinates(lat?: number, lng?: number): void {
+  private resetCoordinateCopy(): void {
+    ++this.coordinateCopyId;
+    clearTimeout(this.coordinateCopyTimer);
+    this.copiedCoordinates.set(false);
+    this.manualCoordinates.set('');
+  }
+
+  async copyCoordinates(lat?: number, lng?: number): Promise<void> {
     if (lat == null || lng == null) return;
+    this.resetCoordinateCopy();
+    const attempt = this.coordinateCopyId;
     const text = `${lat}, ${lng}`;
-    navigator.clipboard?.writeText(text).then(() => {
-      this.copiedCoordinates.set(true);
-      setTimeout(() => this.copiedCoordinates.set(false), 2000);
-    });
+    const copied = await tryCopyText(text);
+    if (this.destroyRef.destroyed || attempt !== this.coordinateCopyId) return;
+    if (!copied) {
+      this.manualCoordinates.set(text);
+      return;
+    }
+    this.copiedCoordinates.set(true);
+    this.coordinateCopyTimer = setTimeout(() => this.copiedCoordinates.set(false), 2000);
   }
 
   formatDistance(meters?: number): string {
@@ -2371,6 +2404,7 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   refresh(): void {
+    this.resetCoordinateCopy();
     this.clearComparison();
     this.galleryOpen.set(false);
     this.roomGallery.set([]);

@@ -1380,6 +1380,29 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(qpComponent.selectedPaymentMethod).toBe('VietQR');
     });
 
+    it('distinguishes a late paid cancellation from a free unpaid hold on desktop and mobile', () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date('2099-10-19T07:00:00Z'));
+        component.booking.set(null);
+        fixture.detectChanges();
+        const el = fixture.nativeElement as HTMLElement;
+        const labels = () => ['pre-hold-deposit-policy-box', 'mobile-hold-policy-reminder']
+          .map(id => el.querySelector(`[data-testid="${id}"]`)?.textContent ?? '');
+        for (const label of labels()) expect(label).toContain('Hủy miễn phí đến 14:00 ngày 19/10/2099');
+        vi.advanceTimersByTime(1000);
+        fixture.detectChanges();
+        for (const label of labels()) {
+          expect(label).toContain('Đã qua hạn hủy miễn phí cho đơn đã thanh toán');
+          expect(label).not.toContain('Hủy miễn phí đến');
+          expect(label).toContain('Hủy lượt giữ phòng chưa thanh toán');
+          expect(label).toContain('0đ');
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('should display pre-hold authoritative deposit (including points adjustment), concrete cancellation policy, and corrected breakdown heading', () => {
       component.booking.set(null);
       component.property.set(sampleProperty);
@@ -1408,7 +1431,7 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(policyBox).not.toBeNull();
       expect(policyBox?.textContent).toContain('Chính sách hủy & giữ phòng (30% cọc)');
       expect(policyBox?.textContent).toMatch(/450[.,]000/);
-      expect(policyBox?.textContent?.replace(/\s+/g, ' ')).toContain('Miễn phí hủy đến 24 giờ trước giờ nhận phòng');
+      expect(policyBox?.textContent?.replace(/\s+/g, ' ')).toContain('Hủy miễn phí đến 14:00 ngày 19/10/2099');
       expect(policyBox?.textContent).toContain('30%');
       expect(policyBox?.textContent).toContain('0đ');
 
@@ -1489,7 +1512,11 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(summary?.textContent).toContain(sampleProperty.name);
       expect(summary?.textContent).toContain(sampleQuote.roomTypeName);
       expect(summary?.textContent).toMatch(/1[.,]500[.,]000/);
-      expect(summary?.nextElementSibling?.matches('form')).toBeTruthy();
+      const reminder = root.querySelector('[data-testid="mobile-hold-policy-reminder"]');
+      expect(reminder).not.toBeNull();
+      expect(summary?.nextElementSibling).toBe(reminder);
+      expect(reminder?.textContent).toContain('0đ');
+      expect(reminder?.nextElementSibling?.matches('form')).toBeTruthy();
       component.quote.set(null);
       fixture.detectChanges();
       expect(root.querySelector('[data-testid="hold-mobile-summary"]')).toBeNull();

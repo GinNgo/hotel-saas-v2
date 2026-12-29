@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Common.Utils;
 using HotelSaas.Application.Public.DTOs;
 using HotelSaas.Domain.Entities;
@@ -449,7 +450,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
 
             var facets = BuildFacets(propertyTypesSource, tenantBrandsSource);
             var paged = matched
-                .Skip((request.Page!.Value - 1) * request.PageSize!.Value)
+                .Skip(ListQuery.Offset(request.Page!.Value, request.PageSize!.Value))
                 .Take(request.PageSize.Value)
                 .ToList();
             matched = new PagedPropertyList(paged, totalCount, facets);

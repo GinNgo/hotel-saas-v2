@@ -296,7 +296,7 @@ export const CORE_EN = {
   // Platform users (IAM)
   'platformUsers.title': 'Manage users',
   'platformUsers.subtitle': 'Monitor accounts, global role assignments, and security lock status',
-  'platformUsers.searchPlaceholder': 'Search by name, email, or phone number...',
+  'platformUsers.searchPlaceholder': 'Name, email, phone',
   'platformUsers.filterRole': 'Role',
   'platformUsers.filterStatus': 'Account status',
   'platformUsers.createUser': 'Add user',
@@ -410,9 +410,9 @@ export const CORE_EN = {
   'adminBanners.unpublish': 'Unpublish',
   'adminBanners.preview': 'Preview',
   'adminBanners.emptyTitle': 'No platform banners yet',
-  'adminBanners.totalBanners': 'Total banners',
+  'adminBanners.totalBanners': 'Total',
   'adminBanners.activeBanners': 'Active',
-  'adminBanners.targetedBanners': 'Plan-targeted',
+  'adminBanners.targetedBanners': 'By plan',
 
   // Admin contracts
   'adminContracts.title': 'Partner contracts',
@@ -481,6 +481,6 @@ export const CORE_EN = {
   'platformList.paymentSearch': 'Search partners, plans or references',
   'platformList.aiSearch': 'Search features or models',
   'platformList.sepaySearch': 'Search booking codes or references',
-  'platformList.testSearch': 'Search test IDs or scenarios',
+  'platformList.testSearch': 'ID, scenario',
   'platformList.noMatch': 'No results match the filters.',
 } as const satisfies Record<CoreTranslationKey, string> & TranslationDictionary;

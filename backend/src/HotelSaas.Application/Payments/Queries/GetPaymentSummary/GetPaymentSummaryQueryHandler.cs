@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
+using HotelSaas.Application.Common.Validation;
 using HotelSaas.Application.Payments.DTOs;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -99,6 +100,7 @@ public sealed class GetPaymentSummaryQueryHandler : IRequestHandler<GetPaymentSu
         var targetDate = request.Date ?? DateOnly.FromDateTime(vnNow);
 
         // Convert VN local date to UTC range
+        BusinessDateRange.EnsureSupportedBounds(from: targetDate, to: null);
         var startVn = targetDate.ToDateTime(TimeOnly.MinValue);
         var endVn = targetDate.ToDateTime(TimeOnly.MaxValue);
 

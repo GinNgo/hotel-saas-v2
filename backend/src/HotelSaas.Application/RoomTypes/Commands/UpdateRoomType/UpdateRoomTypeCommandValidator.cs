@@ -22,7 +22,7 @@ public sealed class UpdateRoomTypeCommandValidator : AbstractValidator<UpdateRoo
         RuleFor(x => RoomTypeCode.Normalize(x.Code))
             .NotEmpty().WithMessage("Mã loại phòng không được để trống.")
             .MaximumLength(20).WithMessage("Mã loại phòng tối đa 20 ký tự.")
-            .Matches("^[A-Z0-9_-]+$").WithMessage("Mã loại phòng chỉ bao gồm chữ in hoa, chữ số, gạch ngang và gạch dưới.")
+            .Matches(@"\A[A-Z0-9_]+(?:-[A-Z0-9_]+)*\z").WithMessage("Dùng chữ in hoa, chữ số hoặc dấu gạch dưới. Có thể ngăn cách các nhóm bằng dấu gạch nối.")
             .OverridePropertyName(nameof(UpdateRoomTypeCommand.Code));
 
         RuleFor(x => x.BasePrice)

@@ -504,7 +504,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
       <!-- Main Content Area -->
       <div class="flex flex-col flex-1 min-w-0 overflow-hidden" [attr.inert]="isMobileSidebarOpen() ? '' : null">
         <!-- Topbar Header -->
-        <header class="flex items-center justify-between gap-1.5 sm:gap-3 h-16 px-2 sm:px-4 lg:px-6 bg-[var(--surface-card)] border-b border-[var(--border-subtle)] z-30 shadow-2xs">
+        <header class="flex items-center justify-between gap-1.5 sm:gap-3 h-16 px-1 min-[350px]:px-2 sm:px-4 lg:px-6 bg-[var(--surface-card)] border-b border-[var(--border-subtle)] z-30 shadow-2xs">
           <!-- Left: Toggle & Active Branch Context -->
           <div class="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <button
@@ -521,8 +521,8 @@ import { UserMembershipDto } from '../../core/models/auth.model';
 
             @if (isSuperAdmin()) {
               <div class="flex items-center gap-2 min-w-0 text-sm font-semibold text-indigo-800 dark:text-indigo-200">
-                <i class="pi pi-shield hidden sm:inline" aria-hidden="true"></i>
-                <span class="sm:hidden">{{ 'header.platformBadge' | t }}</span>
+                <i class="pi pi-shield hidden max-[375px]:inline sm:inline" aria-hidden="true"></i>
+                <span class="max-[375px]:sr-only sm:hidden">{{ 'header.platformBadge' | t }}</span>
                 <span class="hidden sm:inline">{{ 'nav.platformGovernance' | t }}</span>
               </div>
             } @else {
@@ -537,7 +537,8 @@ import { UserMembershipDto } from '../../core/models/auth.model';
               >
                 <div aria-hidden="true" class="flex items-center justify-center min-w-[26px] max-w-full max-[360px]:max-w-8 px-1.5 gap-1 h-6 sm:h-7 rounded-lg bg-emerald-700 text-white text-xs font-bold sm:shrink-0 whitespace-nowrap shadow-xs">
                   @if (authService.activePropertyCode(); as code) {
-                    <span class="truncate">{{ code }}</span>
+                    <span class="hidden max-[360px]:inline-flex"><i class="pi pi-building" aria-hidden="true"></i></span>
+                    <span class="truncate max-[360px]:hidden">{{ code }}</span>
                   } @else {
                     <i class="pi pi-building shrink-0" aria-hidden="true"></i>
                     <span class="sm:hidden max-[360px]:hidden min-w-0 truncate">{{ authService.activePropertyId() ? (switchLabel()) : chainLabel() }}</span>
@@ -608,7 +609,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 <div class="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 font-bold text-xs border border-emerald-300 dark:border-emerald-500/30 shrink-0">
                   {{ (user.fullName || user.email || '?').charAt(0).toUpperCase() }}
                 </div>
-                <div class="hidden md:block text-right">
+                <div class="hidden min-[900px]:block text-right">
                   <div class="text-xs font-semibold text-[var(--text-primary)] leading-tight">{{ user.fullName }}</div>
                   <div class="text-xs text-[var(--text-muted)] leading-tight">
                     {{ roleLabel() || ('header.staffRoleFallback' | t) }}

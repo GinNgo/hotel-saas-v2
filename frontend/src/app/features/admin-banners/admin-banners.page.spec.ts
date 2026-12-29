@@ -58,9 +58,11 @@ describe('AdminBannersPage', () => {
     const pending = new Subject<SystemBannerDto>();
     api.createBanner.mockReturnValueOnce(pending);
     const save = [...root.querySelectorAll<HTMLButtonElement>('[role=dialog] button')]
-      .find(button => button.textContent.includes('Lưu Banner'))!;
+      .find(button => button.textContent.includes('Lưu banner'))!;
     save.click();
     save.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[role="dialog"]')?.getAttribute('aria-busy')).toBe('true');
     page.onEscapeKey();
     expect(page.showModal()).toBe(true);
     expect(api.createBanner).toHaveBeenCalledTimes(1);
@@ -73,7 +75,23 @@ describe('AdminBannersPage', () => {
     expect(alerts.error).toHaveBeenCalledWith('Không thể lưu');
     page.saveBanner();
     expect(page.showModal()).toBe(false);
+    page.saveBanner();
+    expect(api.createBanner).toHaveBeenCalledTimes(2);
     expect(api.getAllBanners).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens the first banner from the empty list and rejects an empty form', async () => {
+    page.banners.set([]);
+    fixture.detectChanges();
+    const create = root.querySelector<HTMLButtonElement>('app-empty-state button')!;
+    expect(create.textContent).toContain('Tạo banner mới');
+    create.click();
+    fixture.detectChanges();
+    expect(root.querySelector('#banner-modal-title')?.textContent?.trim()).toBe('Tạo banner mới');
+    page.saveBanner();
+    expect(api.createBanner).not.toHaveBeenCalled();
+    await page.closeModal();
+    expect(page.showModal()).toBe(false);
   });
 
   it('rejects malformed links and dates and explicitly discards edits', async () => {

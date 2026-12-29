@@ -1,3 +1,4 @@
+import { A11yModule } from '@angular/cdk/a11y';
 import { ListControlsComponent, ListSortHeaderComponent } from '../../../../shared/components/list-controls/list-controls.component';
 import { ListQueryService } from '../../../../core/services/list-query.service';
 import { Component, ChangeDetectionStrategy, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
@@ -36,6 +37,7 @@ import { TranslatePipe } from '../../../../core/i18n';
   imports: [
     ListSortHeaderComponent,
     ListControlsComponent,
+    A11yModule,
     CommonModule,
     FormsModule,
     VndCurrencyPipe,
@@ -322,6 +324,9 @@ import { TranslatePipe } from '../../../../core/i18n';
             role="dialog"
             aria-modal="true"
             aria-labelledby="invoice-drawer-title"
+            cdkTrapFocus
+            [cdkTrapFocusAutoCapture]="true"
+            (keydown.escape)="$event.stopPropagation(); closeDetailDrawer()"
             class="w-full max-w-2xl h-full bg-white dark:bg-slate-900 shadow-2xl border-l border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden"
             (click)="$event.stopPropagation()"
           >
@@ -337,6 +342,7 @@ import { TranslatePipe } from '../../../../core/i18n';
               <button
                 type="button"
                 (click)="closeDetailDrawer()"
+                cdkFocusInitial
                 aria-label="Đóng chi tiết hóa đơn"
                 class="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 hover:text-slate-800 dark:hover:text-slate-100 cursor-pointer"
               >

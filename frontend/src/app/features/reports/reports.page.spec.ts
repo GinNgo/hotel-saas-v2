@@ -633,7 +633,8 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
   it('keeps valid zero changes distinct from missing and non-finite changes', () => {
     expect(component.formatDeltaPercent(0)).toBe('0%');
     for (const value of [undefined, null, NaN, Infinity, -Infinity]) {
-      expect(component.formatDeltaPercent(value)).toBe('Kỳ trước bằng 0');
+      expect(component.formatDeltaPercent(value)).toBe('Chưa thể so sánh');
+      expect(component.formatDeltaPercent(value, 12)).toBe('Chưa thể so sánh');
       expect(component.getDeltaClass(value)).toBe(component.getDeltaClass(0));
     }
   });
@@ -779,7 +780,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     component.fromDate = '2026-01-01';
     component.toDate = '2026-01-07';
     expect(component.previousRange()).toBe('25/12/2025 – 31/12/2025');
-    expect(component.formatDeltaPercent(null)).toBe('Kỳ trước bằng 0');
+    expect(component.formatDeltaPercent(null, 0)).toBe('Kỳ trước bằng 0');
   });
 
   it('resets room type and old data when the active property changes in place', () => {

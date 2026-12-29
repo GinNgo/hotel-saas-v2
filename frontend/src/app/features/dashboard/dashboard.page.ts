@@ -115,7 +115,7 @@ export class DashboardPage implements OnInit {
 
   readonly tenantBrandName = computed(() => {
     const first = (this.membershipsSignal() || [])[0];
-    return first?.tenantName || 'Chuỗi Khách Sạn';
+    return first?.tenantName || this.i18n.pick('Chuỗi khách sạn', 'Hotel chain');
   });
 
   readonly viewMode = signal<'HQ' | 'PROPERTY'>('PROPERTY');

@@ -11,6 +11,7 @@ export interface PublicStayContext {
 
 const VN_TZ = 'Asia/Ho_Chi_Minh';
 const HOURLY_BUFFER_MS = 15 * 60 * 1000;
+const SAME_DAY_BUFFER_MS = 5 * 60 * 1000;
 
 export function formatVnIsoDate(date: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: VN_TZ }).format(date);
@@ -93,9 +94,14 @@ export function readPublicStay(params: Record<string, unknown>): PublicStayConte
   const hasCheckInTime = params['checkInTime'] != null && String(params['checkInTime']).trim() !== '';
 
   const nextHourly = rentalType === 'Hourly' && !hasCheckInTime ? resolveNextValidHourlySlot(now) : null;
+  // A same-day arrival needs five minutes on the same Vietnam calendar day.
+  // Only advance an implicit stay. Never move dates supplied by the guest.
+  const defaultDate = rentalType !== 'Hourly' && !hasCheckInDate && !hasCheckOutDate
+    ? formatVnIsoDate(new Date(now.getTime() + SAME_DAY_BUFFER_MS))
+    : today;
   const resolvedCheckInDate = hasCheckInDate
     ? String(params['checkInDate'])
-    : (nextHourly?.checkInDate ?? today);
+    : (nextHourly?.checkInDate ?? defaultDate);
   const defaultCheckOutBase = /^\d{4}-\d{2}-\d{2}$/.test(resolvedCheckInDate) ? resolvedCheckInDate : today;
   const resolvedCheckOutDate = hasCheckOutDate
     ? String(params['checkOutDate'])
@@ -162,7 +168,7 @@ export function publicStayInterval(stay: PublicStayContext, property: PublicStay
       end = new Date(start.getTime() + stay.durationHours * 3600000);
     }
   } else if (stay.rentalType !== 'Hourly' && Number.isFinite(start.getTime()) && Number.isFinite(end.getTime()) && start <= now && now < end) {
-    const immediateStart = new Date(now.getTime() + 5 * 60 * 1000);
+    const immediateStart = new Date(now.getTime() + SAME_DAY_BUFFER_MS);
     const immediateDateVn = formatVnIsoDate(immediateStart);
     if (stay.checkInDate === todayVn && immediateDateVn === stay.checkInDate && immediateStart < end) {
       start = immediateStart;

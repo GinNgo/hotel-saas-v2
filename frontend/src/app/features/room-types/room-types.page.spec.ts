@@ -8,6 +8,57 @@ import { AuthService } from '../../core/services/auth.service';
 import { RoomTypeService } from '../../core/services/room-type.service';
 import { RoomTypesPage } from './room-types.page';
 
+describe('Room type validation', () => {
+  it('blocks invalid values with inline feedback and submits corrected, normalized values', () => {
+    const createRoomType = vi.fn(() => of({}));
+    TestBed.configureTestingModule({
+      imports: [RoomTypesPage],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { activePropertyId: () => 'p', hasPermission: () => true } },
+        { provide: AlertService, useValue: { toastSuccess: vi.fn() } },
+        { provide: RoomTypeService, useValue: { getRoomTypes: () => of({ items: [] }), createRoomType } }
+      ]
+    });
+    const fixture = TestBed.createComponent(RoomTypesPage);
+    const page = fixture.componentInstance;
+    const el: HTMLElement = fixture.nativeElement;
+    page.openCreateModal();
+    fixture.detectChanges();
+    const submit = el.querySelector<HTMLButtonElement>('form button[type="submit"]')!;
+    const form = page.roomTypeForm;
+    form.patchValue({ code: 'DLX-Q1', name: 'Đôi', maxOccupancy: 1, bedType: 'B'.repeat(50), description: 'D'.repeat(500) });
+    expect(form.valid).toBe(true);
+    for (const [field, invalid] of [
+      ['name', '    '], ['name', 'Á'.repeat(101)], ['code', 'QA@TEST'], ['code', 'A'.repeat(21)],
+      ['code', '-DLX'], ['code', 'DLX-'], ['code', 'A--B'], ['bedType', 'B'.repeat(51)], ['description', 'D'.repeat(501)],
+      ['maxOccupancy', '0'], ['maxOccupancy', '2.5'], ['maxOccupancy', '21']
+    ] as const) {
+      const control = form.controls[field];
+      const previous = control.value;
+      const input = el.querySelector<HTMLInputElement | HTMLTextAreaElement>(`[formControlName="${field}"]`)!;
+      input.value = invalid;
+      input.dispatchEvent(new input.ownerDocument.defaultView!.Event('input'));
+      input.dispatchEvent(new input.ownerDocument.defaultView!.Event('blur'));
+      fixture.detectChanges();
+      expect(submit.disabled).toBe(true);
+      expect(input.getAttribute('aria-invalid')).toBe('true');
+      expect(el.querySelector(`#${input.getAttribute('aria-describedby')}`)?.textContent).toBeTruthy();
+      page.submitRoomType();
+      expect(createRoomType).not.toHaveBeenCalled();
+      control.setValue(previous);
+      expect(form.valid).toBe(true);
+    }
+    form.patchValue({ code: ' qa_1-q1 ', name: 'Đ'.repeat(100), maxOccupancy: 20 });
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(el.querySelector('form [role=alert]')).toBeNull();
+    expect(submit.disabled).toBe(false);
+    submit.click();
+    expect(createRoomType).toHaveBeenCalledWith(expect.objectContaining({ code: 'QA_1-Q1', name: 'Đ'.repeat(100), maxOccupancy: 20 }));
+  });
+});
+
 describe('Room type gallery', () => {
   it('allows cancelling an invalid room type and blocks all dismissals during a save', () => {
     TestBed.configureTestingModule({

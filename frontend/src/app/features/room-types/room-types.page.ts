@@ -604,13 +604,19 @@ interface PresetRoomImage {
                 <label for="room-type-code" class="block text-xs font-bold text-slate-700">
                   Mã hạng phòng <span class="text-rose-500">*</span>
                 </label>
+                @let codeInvalid = showError('code');
                 <input
                   id="room-type-code"
+                  [attr.aria-invalid]="codeInvalid"
+                  [attr.aria-describedby]="codeInvalid ? 'room-type-code-error' : null"
                   type="text"
                   formControlName="code"
                   placeholder="VD: DLX, SUP, STD"
                   class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono uppercase focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
                 />
+                @if (codeInvalid) {
+                  <p id="room-type-code-error" role="alert" class="text-xs text-rose-700">Dùng tối đa 20 ký tự gồm chữ cái A–Z, số và dấu gạch dưới. Có thể nối các nhóm bằng dấu gạch nối.</p>
+                }
               </div>
 
               <!-- Tên hạng phòng -->
@@ -618,13 +624,19 @@ interface PresetRoomImage {
                 <label for="room-type-name" class="block text-xs font-bold text-slate-700">
                   Tên hạng phòng <span class="text-rose-500">*</span>
                 </label>
+                @let nameInvalid = showError('name');
                 <input
                   id="room-type-name"
+                  [attr.aria-invalid]="nameInvalid"
+                  [attr.aria-describedby]="nameInvalid ? 'room-type-name-error' : null"
                   type="text"
                   formControlName="name"
                   placeholder="VD: Deluxe Double Hướng Biển"
                   class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
                 />
+                @if (nameInvalid) {
+                  <p id="room-type-name-error" role="alert" class="text-xs text-rose-700">Nhập tên hạng phòng từ 1 đến 100 ký tự.</p>
+                }
               </div>
             </div>
 
@@ -650,14 +662,21 @@ interface PresetRoomImage {
                 <label for="room-type-max-occupancy" class="block text-xs font-bold text-slate-700">
                   Sức chứa tối đa (khách) <span class="text-rose-500">*</span>
                 </label>
+                @let occupancyInvalid = showError('maxOccupancy');
                 <input
                   id="room-type-max-occupancy"
+                  [attr.aria-invalid]="occupancyInvalid"
+                  [attr.aria-describedby]="occupancyInvalid ? 'room-type-max-occupancy-error' : null"
                   type="number"
                   min="1"
                   max="20"
+                  step="1"
                   formControlName="maxOccupancy"
                   class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
                 />
+                @if (occupancyInvalid) {
+                  <p id="room-type-max-occupancy-error" role="alert" class="text-xs text-rose-700">Nhập số khách là số nguyên từ 1 đến 20.</p>
+                }
               </div>
 
               <!-- Diện tích -->
@@ -693,13 +712,19 @@ interface PresetRoomImage {
                   </button>
                 }
               </div>
+              @let bedTypeInvalid = showError('bedType');
               <input
                 id="room-type-bed-type"
+                [attr.aria-invalid]="bedTypeInvalid"
+                [attr.aria-describedby]="bedTypeInvalid ? 'room-type-bed-type-error' : null"
                 type="text"
                 formControlName="bedType"
                 placeholder="VD: 1 Giường Đôi King (1m8 x 2m)"
                 class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
               />
+              @if (bedTypeInvalid) {
+                <p id="room-type-bed-type-error" role="alert" class="text-xs text-rose-700">Loại giường tối đa 50 ký tự.</p>
+              }
             </div>
 
             <fieldset [disabled]="isSubmitting()" class="space-y-3 min-w-0" data-testid="room-gallery-editor">
@@ -772,13 +797,19 @@ interface PresetRoomImage {
             <!-- Mô tả tiện nghi -->
             <div class="space-y-1.5">
               <label for="room-type-description" class="block text-xs font-bold text-slate-700">Mô tả tiện nghi & đặc điểm</label>
+              @let descriptionInvalid = showError('description');
               <textarea
                 id="room-type-description"
+                [attr.aria-invalid]="descriptionInvalid"
+                [attr.aria-describedby]="descriptionInvalid ? 'room-type-description-error' : null"
                 rows="3"
                 formControlName="description"
                 placeholder="Mô tả tầm nhìn, nội thất, bồn tắm nằm, ban công, minibar..."
                 class="w-full p-3 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
               ></textarea>
+              @if (descriptionInvalid) {
+                <p id="room-type-description-error" role="alert" class="text-xs text-rose-700">Mô tả tối đa 500 ký tự.</p>
+              }
             </div>
 
             <app-dialog-actions
@@ -1036,14 +1067,14 @@ export class RoomTypesPage implements OnInit, OnDestroy {
   });
 
   readonly roomTypeForm: FormGroup = this.fb.group({
-    code: ['', [Validators.required, Validators.maxLength(20)]],
-    name: ['', [Validators.required, Validators.maxLength(120)]],
+    code: ['', [Validators.required, Validators.maxLength(20), Validators.pattern(/^\s*[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*\s*$/)]],
+    name: ['', [Validators.required, Validators.maxLength(100), Validators.pattern(/\S/)]],
     basePrice: [800000, [Validators.required, Validators.min(10000)]],
-    maxOccupancy: [2, [Validators.required, Validators.min(1), Validators.max(20)]],
+    maxOccupancy: [2, [Validators.required, Validators.min(1), Validators.max(20), Validators.pattern(/^\d+$/)]],
     squareMeters: [28],
-    bedType: ['1 Giường Đôi King'],
+    bedType: ['1 Giường Đôi King', Validators.maxLength(50)],
     imageUrl: [''],
-    description: ['']
+    description: ['', Validators.maxLength(500)]
   });
 
   constructor() {
@@ -1164,6 +1195,11 @@ export class RoomTypesPage implements OnInit, OnDestroy {
     this.resetPhotos();
     this.isModalOpen.set(false);
     this.editingRoomType.set(null);
+  }
+
+  protected showError(field: string): boolean {
+    const control = this.roomTypeForm.controls[field];
+    return control.invalid && (control.dirty || control.touched);
   }
 
   submitRoomType(): void {

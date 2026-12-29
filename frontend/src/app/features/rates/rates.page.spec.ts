@@ -331,6 +331,24 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
     expect(comp.rateForm.pristine).toBe(true);
   });
 
+  it('reuses the selected rate only for the active branch and opens a draft without saving', () => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    const rate = sampleRates[0];
+    comp.copyRate({ ...rate, propertyId: 'other' });
+    comp.copyRate({ ...rate, roomTypeId: 'rt-2222' });
+    expect(comp.showCreateModal()).toBe(false);
+    comp.copyRate({ ...rate, effectiveFrom: addDaysToDateString(todayStr, -7), effectiveTo: todayStr, nightlyPrice: 810000 });
+    expect(comp.showCreateModal()).toBe(true);
+    expect(comp.rateForm.value).toMatchObject({
+      effectiveFrom: todayStr, effectiveTo: addDaysToDateString(todayStr, 1), nightlyPrice: 810000,
+      firstHoursPrice: rate.firstHoursPrice, additionalHourPrice: rate.additionalHourPrice, changeReason: ''
+    });
+    comp.closeCreateModal();
+    expect(comp.showCreateModal()).toBe(false);
+    expect(mockRateService.createRate).not.toHaveBeenCalled();
+  });
+
   it('5. should reject effectiveFrom in past and effectiveTo <= effectiveFrom', () => {
     const comp = createComponent();
     comp.ngOnInit();

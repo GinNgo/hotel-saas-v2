@@ -888,8 +888,8 @@ import {
                   [ngModel]="lokiSearchTerm()"
                   (ngModelChange)="lokiSearchTerm.set($event)"
                   (keyup.enter)="loadLokiLogs()"
-                  placeholder="Tìm CorrelationId / TenantId / từ khóa..."
-                  aria-label="Từ khóa tìm kiếm log Loki"
+                  [placeholder]="i18n.pick('Mã hoặc từ khóa', 'ID or keyword')"
+                  [attr.aria-label]="i18n.pick('Tìm nhật ký Loki theo mã yêu cầu, mã đơn vị hoặc từ khóa', 'Search Loki logs by correlation ID, tenant ID or keyword')"
                   data-testid="loki-search-input"
                   class="min-h-11 px-3 py-2 rounded-xl text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 w-56"
                 />
