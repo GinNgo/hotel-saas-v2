@@ -1,6 +1,6 @@
 import { HttpParams } from '@angular/common/http';
 import { computed, linkedSignal, signal, Signal } from '@angular/core';
-import { defer, Observable, Subject, takeUntil } from 'rxjs';
+import { defer, EMPTY, expand, Observable, reduce, Subject, takeUntil } from 'rxjs';
 import { removeVietnameseAccents } from '../models/location.model';
 
 export const DEFAULT_PAGE_SIZE = 10;
@@ -12,6 +12,12 @@ export interface ListOptions {
   sortBy?: string;
   sortDirection?: SortDirection;
 }
+
+type ListHttpFilter = Omit<ListOptions, 'search'> & {
+  search?: string | null;
+  page?: number;
+  pageSize?: number;
+};
 
 export interface ListColumn<K extends string = string> {
   key: K;
@@ -95,16 +101,36 @@ export class ListQueryService<K extends string = string> {
     });
   }
 
-  static params(filter: ListOptions & { page?: number; pageSize?: number } = {}, pageKey = 'page'): HttpParams {
-    let params = new HttpParams()
-      .set(pageKey, filter.page ?? 1)
-      .set('pageSize', filter.pageSize ?? DEFAULT_PAGE_SIZE);
+  static params(filter: ListHttpFilter = {}, pageKey = 'page'): HttpParams {
+    return this.queryParams({ ...filter, page: filter.page ?? 1, pageSize: filter.pageSize ?? DEFAULT_PAGE_SIZE }, pageKey);
+  }
+
+  // Existing APIs keep their own page defaults when a caller omits paging.
+  static queryParams(filter: ListHttpFilter = {}, pageKey = 'page'): HttpParams {
+    let params = new HttpParams();
+    if (filter.page != null) params = params.set(pageKey, filter.page);
+    if (filter.pageSize != null) params = params.set('pageSize', filter.pageSize);
     if (filter.search?.trim()) params = params.set('search', filter.search.trim());
     if (filter.sortBy) {
       params = params.set('sortBy', filter.sortBy);
       params = params.set('sortDirection', filter.sortDirection ?? 'asc');
     }
     return params;
+  }
+
+  /** Only for complete catalogs needed by floor plans, timelines and selectors. */
+  static allPages<T>(load: (page: number, size: number) => Observable<{
+    items: T[]; totalCount: number; pageSize: number;
+  }>): Observable<T[]> {
+    const size = 100;
+    return defer(() => load(1, size).pipe(
+      expand((result, index) => result?.items?.length && (index + 1) * (result.pageSize || size) < result.totalCount
+        ? load(index + 2, size) : EMPTY),
+      reduce((rows: T[], result) => {
+        rows.push(...(result?.items ?? []));
+        return rows;
+      }, [] as T[])
+    ));
   }
 }
 
@@ -124,21 +150,28 @@ export class LocalListService<T, K extends string = string> extends ListQuerySer
   constructor(
     private readonly source: Signal<readonly T[]>,
     private readonly fields: readonly LocalColumn<T, K>[] = [],
-    private readonly text?: (row: T) => string,
+    private readonly text?: (row: T) => string | readonly (string | null | undefined)[],
     resetOn?: () => unknown,
     initialOrder?: { key: K; direction: SortDirection },
   ) {
     super(fields, initialOrder?.key, initialOrder?.direction, resetOn ?? (() => undefined));
   }
 
-  readonly results = computed(() => {
+  readonly filtered = computed(() => {
     const query = listText(this.search());
     const source = this.source();
-    const matches = query && this.text ? source.filter(r => listText(this.text!(r)).includes(query)) : source;
-    return this.ordered(matches);
+    const text = this.text;
+    if (!query || !text) return source;
+    return source.filter(row => {
+      const values = text(row);
+      return typeof values === 'string' ? listText(values).includes(query)
+        : values.some(value => listText(value).includes(query));
+    });
   });
 
-  /** Charts can follow the table order while retaining rows hidden by its text filter. */
+  readonly results = computed(() => this.ordered(this.filtered()));
+
+  /** Keep the chart in table order without removing values hidden by the text filter. */
   ordered(matches: readonly T[]): readonly T[] {
     const field = this.fields.find(f => f.key === this.sortBy());
     if (!field) return matches;

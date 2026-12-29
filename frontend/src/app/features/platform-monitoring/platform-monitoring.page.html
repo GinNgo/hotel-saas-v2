@@ -169,7 +169,7 @@
           </label>
           <label for="trace-level-select">{{ i18n.pick('Mức độ', 'Severity') }}
             <select id="trace-level-select" name="level" class="min-h-11" [disabled]="busy()" [ngModel]="traceLevelFilter()"
-              (ngModelChange)="traceLevelFilter.set($event)" data-testid="mon-trace-level-select">
+              (ngModelChange)="traceLevelFilter.set($event); searchTraces()" data-testid="mon-trace-level-select">
               <option value="ALL">{{ i18n.pick('Tất cả', 'All') }}</option>
               <option value="Error">{{ i18n.pick('Lỗi', 'Error') }}</option>
               <option value="Warning">{{ i18n.pick('Cảnh báo', 'Warning') }}</option>
@@ -177,7 +177,7 @@
           </label>
           <label for="trace-window-select">{{ i18n.pick('Thời gian', 'Time range') }}
             <select id="trace-window-select" name="minutes" class="min-h-11" [disabled]="busy()" [ngModel]="traceWindowMinutes()"
-              (ngModelChange)="traceWindowMinutes.set(+$event)" data-testid="mon-trace-window-select">
+              (ngModelChange)="traceWindowMinutes.set(+$event); searchTraces()" data-testid="mon-trace-window-select">
               <option [ngValue]="15">{{ i18n.pick('15 phút', '15 minutes') }}</option>
               <option [ngValue]="60">{{ i18n.pick('1 giờ', '1 hour') }}</option>
               <option [ngValue]="120">{{ i18n.pick('2 giờ', '2 hours') }}</option>
@@ -434,7 +434,7 @@
               />
             } @else {
                 <p class="meta">{{ i18n.pick('Lọc tối đa 10 giao dịch gần nhất trong 24 giờ.', 'Filter up to 10 recent transactions from the last 24 hours.') }}</p>
-                <app-admin-list-controls [controls]="sepayList" [placeholder]="i18n.pick('Tìm mã đặt phòng, tham chiếu hoặc số tiền', 'Find booking code, reference or amount')" />
+                <app-admin-list-controls [controls]="sepayList" [placeholder]="'platformList.sepaySearch' | t" />
                 @if (!sepayList.rows().length) {
                   <p role="status" class="meta">{{ i18n.pick('Không có giao dịch phù hợp.', 'No matching transactions.') }}</p>
                 }
@@ -510,7 +510,7 @@
               </p>
             } @else {
                 <p class="meta">{{ i18n.pick('Lọc tối đa 10 lượt gọi gần nhất trong 24 giờ.', 'Filter up to 10 recent calls from the last 24 hours.') }}</p>
-                <app-admin-list-controls [controls]="aiList" [placeholder]="i18n.pick('Tìm tính năng, mô hình hoặc nguồn phản hồi', 'Find feature, model or response source')" />
+                <app-admin-list-controls [controls]="aiList" [placeholder]="'platformList.aiSearch' | t" />
                 @if (!aiList.rows().length) {
                   <p role="status" class="meta">{{ i18n.pick('Không có lượt gọi phù hợp.', 'No matching calls.') }}</p>
                 }
@@ -621,7 +621,7 @@
         </div>
       } @else {
         <p class="meta">{{ i18n.pick('Bộ lọc chỉ áp dụng cho tối đa 20 giao dịch chờ duyệt mới nhất.', 'Filters apply to the 20 most recent pending payments at most.') }}</p>
-        <app-admin-list-controls [controls]="paymentsList" [placeholder]="i18n.pick('Tìm đối tác, gói, tham chiếu hoặc số tiền', 'Find partner, plan, reference or amount')" />
+        <app-admin-list-controls [controls]="paymentsList" [placeholder]="'platformList.paymentSearch' | t" />
         @if (!paymentsList.rows().length) {
           <p role="status" class="meta">{{ i18n.pick('Không có kết quả phù hợp với bộ lọc.', 'No matching payments.') }}</p>
         }
@@ -629,7 +629,7 @@
           <table class="min-w-[52rem] w-full text-left border-collapse text-sm" data-testid="mon-pending-payments-table" [attr.aria-label]="i18n.pick('Gói SaaS chờ duyệt', 'Pending SaaS plans')">
             <thead>
               <tr [appListHeaders]="paymentsList" class="border-b border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]">
-                <th class="py-3 text-right">{{ i18n.pick('Thao tác', 'Actions') }}</th>
+                <th scope="col" class="py-3 text-right">{{ i18n.pick('Thao tác', 'Actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border-subtle)]">

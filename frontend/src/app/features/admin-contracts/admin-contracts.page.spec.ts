@@ -171,6 +171,19 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
     expect(component.newPlanCode).toBe('PRO');
   });
 
+  it('distinguishes a failed initial request from a successful empty list', () => {
+    mockContractsService.getAllContracts.mockReturnValueOnce(throwError(() => new Error('offline'))).mockReturnValueOnce(of([]));
+    component.loadContracts();
+    expect(component.hasLoaded()).toBe(false);
+    expect(component.isLoading()).toBe(false);
+    expect(component.loadFailed()).toBe(true);
+
+    component.loadContracts();
+    expect(component.hasLoaded()).toBe(true);
+    expect(component.loadFailed()).toBe(false);
+    expect(component.contracts()).toEqual([]);
+  });
+
   it('should initialize and load contracts & plans', () => {
     component.ngOnInit();
     expect(mockContractsService.getAllContracts).toHaveBeenCalled();
@@ -186,19 +199,57 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
     expect(component.totalValue()).toBe(6990000);
   });
 
+  it('combines Vietnamese and contact searches with status, then clears both without changing the sort', () => {
+    component.ngOnInit();
+    component.toggleSort('planName');
+    component.searchKeyword.set('  DA    LAT ');
+    component.statusFilter.set('Active');
+    expect(component.contractList.results()).toEqual([sampleContracts[0]]);
+    component.searchKeyword.set('giam doc');
+    expect(component.contractList.results()).toEqual([]);
+    component.statusFilter.set('ALL');
+    expect(component.contractList.results()).toEqual([sampleContracts[1]]);
+    component.searchKeyword.set('director@saigon');
+    expect(component.contractList.results()).toEqual([sampleContracts[1]]);
+    component.searchKeyword.set('chuyen nghiep');
+    expect(component.contractList.results()).toEqual([sampleContracts[0]]);
+    component.resetFilters();
+    expect(component.sortField()).toBe('planName');
+    expect(component.contractList.results()).toEqual(sampleContracts);
+  });
+
+  it('sorts numbers naturally, amounts numerically and statuses by the visible label', () => {
+    const contracts = [
+      { ...sampleContracts[0], contractNumber: 'HD-2' },
+      { ...sampleContracts[1], contractNumber: 'HD-10' }
+    ];
+    component.contracts.set(contracts);
+    expect(component.contractList.results()[0].contractNumber).toBe('HD-10');
+    component.toggleSort('contractNumber');
+    expect(component.contractList.results()).toEqual(contracts);
+    component.toggleSort('contractValue');
+    expect(component.contractList.results()[0].contractValue).toBe(15990000);
+    expect(component.getAriaSort('contractValue')).toBe('descending');
+    component.toggleSort('contractValue');
+    expect(component.contractList.results()).toEqual(contracts);
+    component.toggleSort('status');
+    expect(component.contractList.results()[0].status).toBe('PendingSignature');
+    expect(component.contracts()[0].contractNumber).toBe('HD-2');
+  });
+
   it('should filter contracts by keyword and status', () => {
     component.ngOnInit();
 
     // Filter by keyword
     component.searchKeyword.set('Đà Lạt');
-    expect(component.filteredContracts().length).toBe(1);
-    expect(component.filteredContracts()[0].contractNumber).toBe('HD-2026-0001');
+    expect(component.contractList.filtered().length).toBe(1);
+    expect(component.contractList.filtered()[0].contractNumber).toBe('HD-2026-0001');
 
     // Filter by status
     component.searchKeyword.set('');
     component.statusFilter.set('PendingSignature');
-    expect(component.filteredContracts().length).toBe(1);
-    expect(component.filteredContracts()[0].contractNumber).toBe('HD-2026-0002');
+    expect(component.contractList.filtered().length).toBe(1);
+    expect(component.contractList.filtered()[0].contractNumber).toBe('HD-2026-0002');
   });
 
   it('should sign and activate a contract without client-side hash and preserve full fields', async () => {
@@ -373,11 +424,22 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
     component.contracts.set(Array.from({ length: 21 }, (_, i) => ({
       ...sampleContracts[0], id: String(i), contractNumber: 'HD-' + i
     })));
-    component.contractList.page.set(3);
+    expect(component.contractList.rows()).toHaveLength(10);
+    component.contractList.resize(20);
+    component.contractList.page.set(2);
     expect(component.contractList.rows()).toHaveLength(1);
     component.searchKeyword.set('HD-20');
     expect(component.contractList.current()).toBe(1);
     expect(component.contractList.rows()[0].id).toBe('20');
+    component.resetFilters();
+    component.contractList.page.set(2);
+    component.toggleSort('tenantName');
+    expect(component.contractList.current()).toBe(1);
+    expect(component.getAriaSort('tenantName')).toBe('ascending');
+    component.contractList.page.set(2);
+    component.statusFilter.set('Expired');
+    expect(component.contractList.current()).toBe(1);
+    expect(component.contractList.rows()).toHaveLength(0);
   });
 
   it('matches accented plan names across all pages and orders numeric contract references naturally', () => {

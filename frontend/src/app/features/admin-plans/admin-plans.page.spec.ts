@@ -17,7 +17,7 @@ import '@angular/compiler';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { of, Subject } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AdminPlansPage } from './admin-plans.page';
 import { AdminPlansService } from '../../core/services/admin-plans.service';
 import { AlertService } from '../../core/services/alert.service';
@@ -119,6 +119,67 @@ describe('AdminPlansPage — Platform Admin Subscription Plans Tests', () => {
 
     fixture = TestBed.createComponent(AdminPlansPage);
     component = fixture.componentInstance;
+  });
+
+  it('combines accent-free search and status, then resets a no-match result from the card grid', () => {
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const search = root.querySelector<HTMLInputElement>('input[type=search]')!;
+    search.value = '   BAO CAO   ';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    // Every card includes the shared revenue and occupancy report.
+    expect(component.list.rows()).toEqual(samplePlans);
+    search.value = '   BAO CAO    NANG CAO   ';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(component.list.rows()).toEqual([samplePlans[1]]);
+    const status = root.querySelector<HTMLSelectElement>('app-admin-list-controls select')!;
+    status.value = 'inactive';
+    status.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(component.list.rows()).toEqual([]);
+    root.querySelector<HTMLButtonElement>('app-empty-state button')!.click();
+    fixture.detectChanges();
+    expect(component.list.rows()).toEqual(samplePlans);
+    expect(root.querySelectorAll('h3')).toHaveLength(3);
+    component.list.search.set('enterprise');
+    expect(component.list.rows()).toEqual([samplePlans[2]]);
+    component.list.search.set('danh cho');
+    expect(component.list.rows()).toHaveLength(3);
+  });
+
+  it('orders plan cards numerically in both directions and puts missing metrics last', () => {
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const sort = root.querySelectorAll<HTMLSelectElement>('app-admin-list-controls select')[1];
+    sort.value = 'monthlyPrice';
+    sort.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(component.list.sortKey()).toBe('monthlyPrice');
+    expect(component.list.rows().map(p => p.monthlyPrice)).toEqual([299000, 699000, 1599000]);
+    root.querySelector<HTMLButtonElement>('app-admin-list-controls button[aria-label]')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('h3')?.textContent).toContain(samplePlans[2].name);
+    expect(component.plans().map(p => p.code)).toEqual(['STARTER', 'PRO', 'ENTERPRISE']);
+    component.plans.set([samplePlans[0], { ...samplePlans[1], activeTenantsCount: 10 }, { ...samplePlans[2], activeTenantsCount: 2 }]);
+    component.list.sortBy('activeTenantsCount');
+    expect(component.list.rows().map(p => p.activeTenantsCount)).toEqual([2, 10, undefined]);
+    component.list.sortBy('activeTenantsCount');
+    expect(component.list.rows().map(p => p.activeTenantsCount)).toEqual([10, 2, undefined]);
+  });
+
+  it('distinguishes a failed initial request from a successful empty list', () => {
+    mockPlansService.getAllPlans.mockReturnValueOnce(throwError(() => new Error('offline'))).mockReturnValueOnce(of([]));
+    component.loadPlans();
+    expect(component.hasLoaded()).toBe(false);
+    expect(component.isLoading()).toBe(false);
+    expect(component.loadFailed()).toBe(true);
+
+    component.loadPlans();
+    expect(component.hasLoaded()).toBe(true);
+    expect(component.loadFailed()).toBe(false);
+    expect(component.plans()).toEqual([]);
   });
 
   it('should initialize and load subscription plans successfully', () => {
@@ -261,7 +322,8 @@ describe('AdminPlansPage — Platform Admin Subscription Plans Tests', () => {
 
   it('keeps all KPIs when displaying the last plan', () => {
     component.plans.set(Array.from({ length: 21 }, (_, i) => ({ ...samplePlans[0], id: String(i) })));
-    component.list.paging.page.set(3);
+    component.list.paging.resize(20);
+    component.list.paging.page.set(2);
     expect(component.list.rows().map(p => p.id)).toEqual(['20']);
     expect(component.activePlansCount()).toBe(21);
   });

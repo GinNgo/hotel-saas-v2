@@ -108,7 +108,7 @@ import {
             <button
               type="button"
               (click)="refreshLiveHealth()"
-              [disabled]="checkingHealth()"
+              [disabled]="checkingHealth() || loadingObsSettings() || savingObsSettings()"
               data-testid="refresh-live-health-btn"
               class="min-h-11 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
@@ -206,7 +206,11 @@ import {
           </div>
         }
 
-        @if (obsStackStatus(); as obs) {
+        @if (loadingObsSettings()) {
+          <p role="status" class="text-sm">Đang tải cấu hình giám sát…</p>
+        } @else if (obsLoadFailed()) {
+          <p role="alert" class="text-sm">Không tải được cấu hình giám sát. Vui lòng thử lại.</p>
+        } @else if (obsStackStatus(); as obs) {
           <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2" data-testid="plg-stack-status-strip">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="font-bold text-slate-700 dark:text-slate-200">
@@ -431,7 +435,7 @@ import {
 
           <app-admin-list-controls [controls]="checks" [placeholder]="'platformList.testSearch' | t" />
           @if (!checks.rows().length) {
-            <p class="p-4 text-sm" role="status">{{ 'common.noResults' | t }}</p>
+            <p class="p-3 text-sm" role="status">{{ 'platformList.noMatch' | t }}</p>
           }
 
           <!-- Mobile Cards (< md) -->
@@ -710,7 +714,7 @@ import {
               <button
                 type="button"
                 (click)="saveObservabilitySettings()"
-                [disabled]="savingObsSettings()"
+                [disabled]="obsSettingsLocked()"
                 data-testid="save-obs-settings-btn"
                 class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
               >
@@ -719,7 +723,15 @@ import {
               </button>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            @if (loadingObsSettings()) {
+              <p role="status" class="text-sm">Đang tải cấu hình giám sát…</p>
+            } @else if (obsLoadFailed()) {
+              <div role="alert" class="flex flex-wrap items-center gap-3 text-sm">
+                Không tải được cấu hình giám sát.
+                <button type="button" class="min-h-11 underline" (click)="loadObservabilitySettings()">Thử lại</button>
+              </div>
+            }
+            <fieldset [disabled]="obsSettingsLocked()" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 space-y-1.5">
                 <label for="obs-min-level" class="block font-bold text-slate-700 dark:text-slate-200">
                   Mức log Serilog tối thiểu
@@ -788,7 +800,7 @@ import {
                   class="w-5 h-5 rounded text-amber-700 cursor-pointer shrink-0"
                 />
               </label>
-            </div>
+            </fieldset>
 
             <!-- Hướng dẫn nhanh 3 bước sử dụng -->
             <div
@@ -1078,6 +1090,11 @@ export class OpsReadinessPage implements OnInit {
   readonly formStructuredLoggingEnabled = signal<boolean>(true);
   readonly formPayloadLoggingEnabled = signal<boolean>(false);
   readonly savingObsSettings = signal<boolean>(false);
+  readonly loadingObsSettings = signal(false);
+  readonly obsLoadFailed = signal(false);
+  readonly obsSettingsLocked = computed(() =>
+    this.loadingObsSettings() || this.obsLoadFailed() || this.savingObsSettings() || !this.obsStackStatus()
+  );
   readonly obsSaveNotice = signal<{ type: 'success' | 'error'; message: string } | null>(null);
 
   readonly lokiResult = signal<LokiLogQueryResultDto | null>(null);
@@ -1132,6 +1149,7 @@ export class OpsReadinessPage implements OnInit {
   }
 
   refreshLiveHealth(): void {
+    if (this.checkingHealth() || this.loadingObsSettings() || this.savingObsSettings()) return;
     this.checkingHealth.set(true);
     this.systemHealth
       .checkReadiness()
@@ -1141,22 +1159,33 @@ export class OpsReadinessPage implements OnInit {
         this.checkingHealth.set(false);
       });
 
-    if (typeof this.systemHealth.getObservabilityStatus === 'function') {
-      this.systemHealth
-        .getObservabilityStatus()
-        .pipe(
-          catchError(() => of(null)),
-          takeUntilDestroyed(this.destroyRef)
-        )
-        .subscribe(obs => {
-          if (!obs) return;
-          this.obsStackStatus.set(obs);
+    this.loadObservabilitySettings();
+  }
+
+  loadObservabilitySettings(): void {
+    if (this.loadingObsSettings() || this.savingObsSettings()) return;
+    this.loadingObsSettings.set(true);
+    this.obsLoadFailed.set(false);
+    this.obsSaveNotice.set(null);
+    this.systemHealth.getObservabilityStatus()
+      .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
+      .subscribe(obs => {
+        this.loadingObsSettings.set(false);
+        if (!obs?.settings) {
+          this.obsLoadFailed.set(true);
+          return;
+        }
+        const previous = this.obsStackStatus()?.settings;
+        this.obsStackStatus.set(obs);
+        if (!previous || this.formMinLogLevel() === previous.minimumLogLevel)
           this.formMinLogLevel.set(obs.settings.minimumLogLevel);
+        if (!previous || this.formMetricsEnabled() === previous.metricsExportEnabled)
           this.formMetricsEnabled.set(obs.settings.metricsExportEnabled);
+        if (!previous || this.formStructuredLoggingEnabled() === previous.structuredRequestLoggingEnabled)
           this.formStructuredLoggingEnabled.set(obs.settings.structuredRequestLoggingEnabled);
+        if (!previous || this.formPayloadLoggingEnabled() === Boolean(previous.payloadLoggingEnabled))
           this.formPayloadLoggingEnabled.set(Boolean(obs.settings.payloadLoggingEnabled));
-        });
-    }
+      });
   }
 
   openObservabilityTab(): void {
@@ -1165,7 +1194,7 @@ export class OpsReadinessPage implements OnInit {
   }
 
   saveObservabilitySettings(): void {
-    if (typeof this.systemHealth.updateObservabilitySettings !== 'function') {
+    if (this.obsSettingsLocked() || typeof this.systemHealth.updateObservabilitySettings !== 'function') {
       return;
     }
 

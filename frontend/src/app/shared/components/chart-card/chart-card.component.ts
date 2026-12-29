@@ -17,6 +17,7 @@ import Chart, {
   type ChartDataset,
   type ChartOptions,
 } from 'chart.js/auto';
+import { TranslatePipe } from '../../../core/i18n';
 import { ThemeService } from '../../../core/services/theme.service';
 
 export interface ChartCardDataset {
@@ -65,15 +66,16 @@ const DEFAULT_LINE_FILL_COLORS: readonly string[] = [
 @Component({
   selector: 'app-chart-card',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section
-      class="min-w-0 overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-[var(--surface-card,#ffffff)] dark:bg-slate-900 p-4 sm:p-5 shadow-xs"
+      class="min-w-0 overflow-hidden rounded-2xl border p-4 sm:p-5"
+      [class]="compact() ? 'h-full border-[var(--border-subtle)] bg-[var(--surface-card)]' : 'border-slate-200 dark:border-slate-700/80 bg-[var(--surface-card,#ffffff)] dark:bg-slate-900 shadow-xs'"
       [attr.aria-label]="title()"
     >
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+      <div class="flex justify-between gap-3 mb-4" [class]="compact() ? 'items-center' : 'flex-col sm:flex-row sm:items-center'">
         <div class="min-w-0">
           <h2 class="text-base font-bold text-slate-900 dark:text-slate-100 whitespace-normal [overflow-wrap:anywhere]">
             {{ title() }}
@@ -92,13 +94,14 @@ const DEFAULT_LINE_FILL_COLORS: readonly string[] = [
               (click)="toggleView()"
               [attr.aria-pressed]="showTable()"
               data-testid="chart-view-toggle"
+              [attr.title]="(showTable() ? 'chart.showChart' : 'chart.showTable') | t"
               class="inline-flex items-center justify-center gap-2 min-h-11 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
               <i
                 [class]="showTable() ? 'pi pi-chart-bar text-xs' : 'pi pi-table text-xs'"
                 aria-hidden="true"
               ></i>
-              <span>{{ showTable() ? 'Xem biểu đồ' : 'Xem bảng số liệu' }}</span>
+              <span [class.sr-only]="compact()">{{ (showTable() ? 'chart.showChart' : 'chart.showTable') | t }}</span>
             </button>
           </div>
         }
@@ -111,7 +114,7 @@ const DEFAULT_LINE_FILL_COLORS: readonly string[] = [
           [style.height.px]="heightPx()"
           role="status"
           aria-busy="true"
-          aria-label="Đang tải dữ liệu biểu đồ"
+          [attr.aria-label]="'chart.loading' | t"
           data-testid="chart-loading-skeleton"
         >
           <div class="flex items-center justify-between gap-4">
@@ -141,7 +144,7 @@ const DEFAULT_LINE_FILL_COLORS: readonly string[] = [
           </div>
           <div class="space-y-1 max-w-md">
             <h3 class="text-sm font-bold text-rose-800 dark:text-rose-200">
-              Không thể tải dữ liệu biểu đồ
+              {{ 'chart.error' | t }}
             </h3>
             <p class="text-xs text-rose-700 dark:text-rose-300 leading-relaxed">
               {{ errorMessage }}
@@ -154,7 +157,7 @@ const DEFAULT_LINE_FILL_COLORS: readonly string[] = [
             class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
           >
             <i class="pi pi-refresh text-xs" aria-hidden="true"></i>
-            <span>Thử lại</span>
+            <span>{{ 'common.retry' | t }}</span>
           </button>
         </div>
       }
@@ -202,7 +205,7 @@ const DEFAULT_LINE_FILL_COLORS: readonly string[] = [
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Danh mục</th>
+                  <th scope="col">{{ 'chart.category' | t }}</th>
                   @for (ds of datasets(); track $index) {
                     <th scope="col">
                       {{ ds.label }}@if (valueUnit()) { ({{ valueUnit() }}) }
@@ -232,11 +235,11 @@ const DEFAULT_LINE_FILL_COLORS: readonly string[] = [
               data-testid="chart-data-table"
             >
               <caption class="sr-only">
-                Bảng số liệu: {{ title() }}@if (valueUnit()) { ({{ valueUnit() }}) }
+                {{ 'chart.table' | t }} · {{ title() }}@if (valueUnit()) { ({{ valueUnit() }}) }
               </caption>
               <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <th scope="col" class="py-3 px-4 font-semibold">Danh mục</th>
+                  <th scope="col" class="py-3 px-4 font-semibold">{{ 'chart.category' | t }}</th>
                   @for (ds of datasets(); track $index) {
                     <th scope="col" class="py-3 px-4 font-semibold text-right">
                       {{ ds.label }}@if (valueUnit()) { ({{ valueUnit() }}) }
@@ -283,6 +286,9 @@ export class ChartCardComponent {
   );
   readonly valueUnit = input<string>('');
   readonly heightPx = input<number>(260);
+  readonly compact = input(false);
+  private readonly compactNumber = new Intl.NumberFormat('vi-VN', { notation: 'compact', maximumFractionDigits: 2 });
+  readonly showLegendValues = input(false);
 
   readonly retry = output<void>();
 
@@ -306,7 +312,7 @@ export class ChartCardComponent {
 
   readonly canvasAriaLabel = computed(() => {
     const unitPart = this.valueUnit() ? ` (${this.valueUnit()})` : '';
-    return `Biểu đồ ${this.chartType()} hiển thị ${this.title()}${unitPart}`;
+    return this.title() + unitPart;
   });
 
   readonly chartCanvas = viewChild<ElementRef<HTMLCanvasElement>>('chartCanvas');
@@ -406,6 +412,9 @@ export class ChartCardComponent {
     const tooltipText = '#f8fafc';
     const fontFamily = "'Be Vietnam Pro', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif";
     const reducedMotion = this.prefersReducedMotion();
+    const compact = this.compact();
+    const axisFont = { family: fontFamily, size: 11 };
+    const xTicks = { color: textColor, font: axisFont, maxRotation: 0, autoSkipPadding: 12 };
 
     if (type === 'doughnut') {
       const doughnutDatasets: ChartDataset<'doughnut', number[]>[] = datasets.map((ds) => ({
@@ -418,6 +427,8 @@ export class ChartCardComponent {
         borderWidth: ds.borderWidth ?? 2,
       }));
 
+      const showValues = this.showLegendValues();
+      const defaultLegendLabels = Chart.overrides.doughnut.plugins?.legend?.labels?.generateLabels;
       const doughnutOptions: ChartOptions<'doughnut'> = {
         responsive: true,
         maintainAspectRatio: false,
@@ -427,6 +438,12 @@ export class ChartCardComponent {
             display: true,
             position: 'bottom',
             labels: {
+              ...(showValues && defaultLegendLabels ? {
+                generateLabels: (chart: Chart) => defaultLegendLabels(chart).map(item => ({
+                  ...item,
+                  text: item.index == null ? item.text : item.text + ' · ' + datasets[0].data[item.index]
+                }))
+              } : {}),
               color: textColor,
               font: { family: fontFamily, size: 12 },
             },
@@ -467,17 +484,28 @@ export class ChartCardComponent {
           borderWidth: ds.borderWidth ?? 2,
           fill: ds.fill ?? false,
           tension: ds.tension ?? 0.35,
+          ...(compact ? {
+            cubicInterpolationMode: 'monotone' as const,
+            pointRadius: labels.length > 10 ? 0 : 3,
+            pointHoverRadius: 5,
+            pointBackgroundColor: this.cloneColorValue(ds.borderColor) ?? seriesColor,
+            pointBorderWidth: 1,
+            borderDash: idx === 1 ? [5, 4] : [],
+          } : {}),
         };
       });
 
       const lineOptions: ChartOptions<'line'> = {
+        ...(compact ? { interaction: { mode: 'index' as const, intersect: false } } : {}),
         responsive: true,
         maintainAspectRatio: false,
         ...(reducedMotion ? { animation: false as const } : {}),
         plugins: {
           legend: {
             display: datasets.length > 1,
+            align: compact ? 'start' : 'center',
             labels: {
+              ...(compact ? { usePointStyle: true, pointStyle: 'circle' as const, boxHeight: 7, padding: 14 } : {}),
               color: textColor,
               font: { family: fontFamily, size: 12 },
             },
@@ -498,12 +526,15 @@ export class ChartCardComponent {
         },
         scales: {
           x: {
-            ticks: { color: textColor, font: { family: fontFamily, size: 12 } },
+            ticks: compact ? xTicks : { color: textColor, font: { family: fontFamily, size: 12 } },
             grid: { display: false },
           },
           y: {
             beginAtZero: true,
-            ticks: { color: textColor, font: { family: fontFamily, size: 12 } },
+            ticks: compact ? {
+              color: textColor, font: axisFont, maxTicksLimit: 6, padding: 8,
+              callback: v => this.compactNumber.format(Number(v)),
+            } : { color: textColor, font: { family: fontFamily, size: 12 } },
             grid: { color: gridColor },
           },
         },
@@ -526,6 +557,7 @@ export class ChartCardComponent {
         borderColor: this.cloneColorValue(ds.borderColor) ?? seriesColor,
         borderWidth: ds.borderWidth ?? 1,
         borderRadius: 6,
+        ...(compact ? { maxBarThickness: 32, borderRadius: 4 } : {}),
       };
     });
 
@@ -557,12 +589,15 @@ export class ChartCardComponent {
       },
       scales: {
         x: {
-          ticks: { color: textColor, font: { family: fontFamily, size: 12 } },
+          ticks: compact ? xTicks : { autoSkip: labels.length > 3, color: textColor, font: { family: fontFamily, size: 12 } },
           grid: { display: false },
         },
         y: {
           beginAtZero: true,
-          ticks: { color: textColor, font: { family: fontFamily, size: 12 } },
+          ...(compact && valueUnit === '%' ? { max: 100 } : {}),
+          ticks: compact ? {
+            color: textColor, font: axisFont, maxTicksLimit: 5, callback: v => v + valueUnit,
+          } : { color: textColor, font: { family: fontFamily, size: 12 } },
           grid: { color: gridColor },
         },
       },

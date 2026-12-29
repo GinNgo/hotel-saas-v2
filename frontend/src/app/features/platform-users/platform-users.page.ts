@@ -244,7 +244,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
         </div>
       } @else if (loadFailed()) {
         <div role="alert" class="rounded-xl border border-rose-300 p-4 flex items-center justify-between gap-3">
-          <span>Không thể tải danh sách người dùng nền tảng.</span>
+          <span>{{ 'platformUsers.loadFailed' | t }}</span>
           <button type="button" class="min-h-11 shrink-0 px-3 font-semibold" (click)="loadUsers()">{{ 'common.retry' | t }}</button>
         </div>
       } @else if (users().length === 0) {

@@ -14,6 +14,7 @@ import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, of } from 'rxjs';
+import { TranslatePipe } from '../../core/i18n';
 import { AdminListControlsComponent, ListHeadersComponent, TableList } from '../admin-list-controls';
 import { ListSortHeaderComponent } from '../../shared/components/list-controls/list-controls.component';
 import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
@@ -95,6 +96,7 @@ const SERVICE_FALLBACKS: Record<string, { name: string; icon: string }> = {
   imports: [
     CommonModule,
     FormsModule,
+    TranslatePipe,
     AdminListControlsComponent,
     ListHeadersComponent,
     ListSortHeaderComponent,
@@ -254,7 +256,7 @@ export class PlatformMonitoringPage implements OnInit {
       { key: 'feature', label: 'platformList.feature', value: row => row.feature },
       { key: 'tokens', label: 'platformList.tokens', value: row => row.tokens },
       { key: 'durationMs', label: 'platformList.latency', value: row => row.durationMs },
-      { key: 'isFallback', label: 'common.status', value: row => Number(row.isFallback) }
+      { key: 'isFallback', label: 'platformList.responseSource', value: row => Number(row.isFallback) }
     ], row => [row.feature, row.modelUsed, row.isFallback ? 'Fallback Dự phòng' : 'Gemini'].join(' '),
     { label: 'platformList.model', value: row => row.modelUsed }
   );

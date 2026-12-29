@@ -53,6 +53,7 @@ public sealed partial class PlatformAndGovernanceWave3Tests
             new UpdateAdminPlanCommand(id, "PRO", "Pro", null, 10, 100, 5, 1, 3, false, false, true, false, 1, null),
             new ToggleAdminPlanActiveCommand(id),
             new GetAdminContractsQuery(),
+            new GetAdminContractPreviewQuery(),
             new GetAdminContractByIdQuery(id),
             NewContract(id),
             new UpdateAdminContractStatusCommand(id, "Active"),
@@ -160,6 +161,34 @@ public sealed partial class PlatformAndGovernanceWave3Tests
         Assert.Empty(await h.Mediator.Send(new GetAdminContractsQuery(TenantId: Guid.NewGuid())));
         var result = await h.Mediator.Send(new GetAdminContractsQuery("Terminated", "hd-001", tenantId));
         Assert.Equal(created.Id, Assert.Single(result).Id);
+    }
+
+    [Fact]
+    public async Task AdminContracts_PreviewSortsAcrossTenantsBeforeLimitingAndLeavesCatalogIntact()
+    {
+        var h = new TestHarness();
+        h.CurrentUser.IsAuthenticated = true;
+        h.CurrentUser.UserId = Guid.NewGuid();
+        h.CurrentUser.GlobalRole = GlobalUserRole.SuperAdmin;
+        for (var i = 1; i <= 8; i++)
+        {
+            var tenant = new Tenant { Id = Guid.NewGuid(), Name = $"Hotel {9 - i}" };
+            h.Db.TenantList.Add(tenant);
+            h.Db.TenantContractList.Add(new TenantContract
+            {
+                Id = Guid.NewGuid(), TenantId = tenant.Id, Tenant = tenant, ContractNumber = $"HD-{i}",
+                ContractValue = i, Status = i == 8 ? TenantContractStatus.Active : TenantContractStatus.Draft
+            });
+        }
+
+        var top = await h.Mediator.Send(new GetAdminContractPreviewQuery());
+        Assert.Equal(new decimal[] { 8, 7, 6, 5, 4, 3 }, top.Select(c => c.ContractValue));
+        Assert.Equal("Active", top[0].Status);
+        var smallest = await h.Mediator.Send(new GetAdminContractPreviewQuery("contractValue", "asc"));
+        Assert.Equal(new decimal[] { 1, 2, 3, 4, 5, 6 }, smallest.Select(c => c.ContractValue));
+        var byName = await h.Mediator.Send(new GetAdminContractPreviewQuery("tenantName", "asc"));
+        Assert.Equal("HD-8", byName[0].ContractNumber);
+        Assert.Equal(8, (await h.Mediator.Send(new GetAdminContractsQuery())).Count);
     }
 
     [Fact]

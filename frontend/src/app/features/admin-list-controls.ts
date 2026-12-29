@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal, Signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { I18nService, TranslatePipe } from '../core/i18n';
-import { LocalListService } from '../core/services/list-query.service';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES, LocalListService } from '../core/services/list-query.service';
 import { PaginationComponent } from '../shared/components/pagination/pagination.component';
 
 export interface ListField<T> {
@@ -112,13 +112,15 @@ export class AdminList<T extends { isActive: boolean }> extends TableList<T> {
         {{ 'common.reset' | t }}
       </button>
     </div>
-    @if (list.paging.count() > 10) {
-      <app-pagination [page]="list.paging.current()" [pageSize]="list.paging.pageSize()" [totalCount]="list.paging.count()"
+    @if (list.paging.count() > minimumPageSize) {
+      <app-pagination [english]="!vi()" [pageSizeOptions]="pageSizes" [page]="list.paging.current()" [pageSize]="list.paging.pageSize()" [totalCount]="list.paging.count()"
           (pageChange)="list.paging.page.set($event)" (pageSizeChange)="list.paging.resize($event)" />
     }
   `
 })
 export class AdminListControlsComponent<T> {
+  readonly minimumPageSize = DEFAULT_PAGE_SIZE;
+  readonly pageSizes = PAGE_SIZES;
   readonly vi = inject(I18nService).isVietnamese;
   readonly controls = input.required<TableList<T>>();
   readonly placeholder = input.required<string>();

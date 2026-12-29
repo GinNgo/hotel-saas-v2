@@ -101,14 +101,15 @@ describe('AdminBannersPage', () => {
   });
 
   it('uses rendered pagination and moves back one page after removing the last item', () => {
-    page.banners.set(Array.from({ length: 11 }, (_, i) => ({ ...banner, id: String(i) })));
+    page.list.paging.resize(20);
+    page.banners.set(Array.from({ length: 21 }, (_, i) => ({ ...banner, id: String(i) })));
     fixture.detectChanges();
     root.querySelector<HTMLButtonElement>('app-pagination button[aria-label="Trang sau"]')!.click();
     fixture.detectChanges();
-    expect(page.list.rows().map(b => b.id)).toEqual(['10']);
+    expect(page.list.rows().map(b => b.id)).toEqual(['20']);
     return page.deleteBanner(page.list.rows()[0]).then(() => {
       expect(page.list.paging.current()).toBe(1);
-      expect(page.banners()).toHaveLength(10);
+      expect(page.banners()).toHaveLength(20);
     });
   });
 
@@ -143,5 +144,72 @@ describe('AdminBannersPage', () => {
     expect(page.list.rows().map(b => b.id)).toEqual(['2']);
     page.list.reset();
     expect(page.list.rows()).toHaveLength(2);
+  });
+});
+
+describe('Admin banner list', () => {
+  const banner: SystemBannerDto = {
+    id: '1', title: 'Đợt bảo trì 10', imageUrl: '/banner.jpg', isActive: true,
+    createdAtUtc: '2026-01-01T00:00:00Z', updatedAtUtc: '2026-01-01T00:00:00Z',
+    validFromUtc: '2026-01-01T00:00:00Z', targetPlanCode: 'PRO'
+  };
+  const items = [
+    banner,
+    { ...banner, id: '2', title: 'Đợt bảo trì 2', validFromUtc: null, validToUtc: '2026-02-01T00:00:00Z', isActive: false },
+    { ...banner, id: '3', title: 'Tin mới', targetPlanCode: null, targetUrl: '/promo' }
+  ];
+
+  function setup() {
+    TestBed.configureTestingModule({
+      imports: [AdminBannersPage],
+      providers: [
+        { provide: SystemBannerService, useValue: { getAllBanners: () => of(items) } },
+        { provide: AlertService, useValue: { error: vi.fn() } },
+      ]
+    });
+    const fixture = TestBed.createComponent(AdminBannersPage);
+    fixture.detectChanges();
+    return { fixture, root: fixture.nativeElement as HTMLElement, list: fixture.componentInstance.list };
+  }
+
+  it('sorts desktop and mobile together by title and both date columns while leaving the source untouched', () => {
+    const { fixture, root, list } = setup();
+    const buttons = root.querySelectorAll<HTMLButtonElement>('th button');
+    expect(buttons).toHaveLength(5);
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(buttons[0].parentElement?.getAttribute('aria-sort')).toBe('ascending');
+    expect(root.querySelector('article')?.textContent).toContain(items[1].title);
+    expect(root.querySelector('tbody tr')?.textContent).toContain(items[1].title);
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(buttons[0].parentElement?.getAttribute('aria-sort')).toBe('descending');
+    expect(list.rows().map(b => b.id)).toEqual(['3', '1', '2']);
+    buttons[2].click();
+    fixture.detectChanges();
+    expect(buttons[0].parentElement?.getAttribute('aria-sort')).toBe('none');
+    expect(list.rows()[0].validFromUtc).toBeNull();
+    buttons[3].click();
+    fixture.detectChanges();
+    expect(list.rows()[0].validToUtc).toBeTruthy();
+    expect(items.map(b => b.id)).toEqual(['1', '2', '3']);
+  });
+
+  it('filters by accent-free title, plan code or link and recovers from no matches', () => {
+    const { fixture, root, list } = setup();
+    list.search.set('  DOT BAO TRI ');
+    expect(list.rows()).toHaveLength(2);
+    list.status.set('inactive');
+    expect(list.rows()).toEqual([items[1]]);
+    list.search.set('PRO');
+    expect(list.rows()).toEqual([items[1]]);
+    list.search.set('/promo');
+    fixture.detectChanges();
+    expect(root.querySelector('table')).toBeNull();
+    root.querySelector<HTMLButtonElement>('app-empty-state button')!.click();
+    fixture.detectChanges();
+    expect(list.rows()).toEqual(items);
+    list.search.set('/promo');
+    expect(list.rows()).toEqual([items[2]]);
   });
 });

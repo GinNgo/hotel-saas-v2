@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpContext, HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -25,9 +25,9 @@ export class AdminPlansService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/admin/plans`;
 
-  getAllPlans(): Observable<AdminSubscriptionPlanDto[]> {
+  getAllPlans(context?: HttpContext): Observable<AdminSubscriptionPlanDto[]> {
     return this.http
-      .get<ApiEnvelope<AdminSubscriptionPlanDto[]> | AdminSubscriptionPlanDto[]>(this.apiUrl)
+      .get<ApiEnvelope<AdminSubscriptionPlanDto[]> | AdminSubscriptionPlanDto[]>(this.apiUrl, { context })
       .pipe(map(res => unwrapPayload(res)));
   }
 

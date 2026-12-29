@@ -13,7 +13,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
-import { AdminList, AdminListControlsComponent, ListHeadersComponent } from '../admin-list-controls';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { StatCardComponent } from '../../shared/components/stat-card/stat-card.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
@@ -26,6 +25,7 @@ import {
 } from '../../core/services/system-banner.service';
 import { AlertService } from '../../core/services/alert.service';
 import { I18nService, TranslatePipe } from '../../core/i18n';
+import { AdminList, AdminListControlsComponent } from '../admin-list-controls';
 
 @Component({
   selector: 'app-admin-banners-page',
@@ -34,12 +34,12 @@ import { I18nService, TranslatePipe } from '../../core/i18n';
     CommonModule,
     FormsModule,
     A11yModule,
-    AdminListControlsComponent, ListHeadersComponent,
     PageHeaderComponent,
     StatCardComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     BusinessDateTimePipe,
+    AdminListControlsComponent,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -67,22 +67,29 @@ import { I18nService, TranslatePipe } from '../../core/i18n';
         </button>
       </app-page-header>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <app-stat-card [title]="'adminBanners.totalBanners' | t" [value]="banners().length" variant="indigo">
-          <i icon class="pi pi-megaphone text-lg" aria-hidden="true"></i>
-        </app-stat-card>
-        <app-stat-card [title]="'adminBanners.activeBanners' | t" [value]="activeCount()" variant="emerald">
-          <i icon class="pi pi-check-circle text-lg" aria-hidden="true"></i>
-        </app-stat-card>
-        <app-stat-card [title]="'adminBanners.targetedBanners' | t" [value]="targetedCount()" variant="amber">
-          <i icon class="pi pi-bullseye text-lg" aria-hidden="true"></i>
-        </app-stat-card>
-      </div>
+      @if (!isLoading() && !loadFailed()) {
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <app-stat-card [title]="'adminBanners.totalBanners' | t" [value]="banners().length" variant="indigo">
+            <i icon class="pi pi-megaphone text-lg" aria-hidden="true"></i>
+          </app-stat-card>
+          <app-stat-card [title]="'adminBanners.activeBanners' | t" [value]="activeCount()" variant="emerald">
+            <i icon class="pi pi-check-circle text-lg" aria-hidden="true"></i>
+          </app-stat-card>
+          <app-stat-card [title]="'adminBanners.targetedBanners' | t" [value]="targetedCount()" variant="amber">
+            <i icon class="pi pi-bullseye text-lg" aria-hidden="true"></i>
+          </app-stat-card>
+        </div>
+      }
 
       @if (isLoading()) {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-12 text-center text-slate-500 dark:text-slate-400">
           <i class="pi pi-spin pi-spinner text-2xl text-indigo-600 mb-2" aria-hidden="true"></i>
-          <p class="text-sm">Đang tải danh sách System Banner...</p>
+          <p role="status" class="text-sm">{{ 'common.loading' | t }}</p>
+        </div>
+      } @else if (loadFailed()) {
+        <div role="alert" class="flex items-center justify-between gap-4 p-4 border rounded-xl">
+          <span>{{ 'adminBanners.title' | t }} · {{ 'common.error' | t }}</span>
+          <button type="button" class="min-h-11 px-4 font-semibold" (click)="loadBanners()">{{ 'common.retry' | t }}</button>
         </div>
       } @else if (banners().length === 0) {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700">
@@ -103,8 +110,8 @@ import { I18nService, TranslatePipe } from '../../core/i18n';
             [actionLabel]="'common.clear' | t" (actionClick)="list.reset()" />
         } @else {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 overflow-hidden shadow-2xs">
-          <!-- Mobile Stacked Cards (<768px) -->
-          <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          <!-- Cards for narrow layouts -->
+          <div class="xl:hidden divide-y divide-slate-100 dark:divide-slate-800">
             @for (b of list.rows(); track b.id) {
               <article class="p-4 space-y-3 text-xs">
                 <div class="flex items-start gap-3">
@@ -155,18 +162,36 @@ import { I18nService, TranslatePipe } from '../../core/i18n';
             }
           </div>
 
-          <!-- Desktop Table (>=768px) -->
-          <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left text-sm text-slate-600 dark:text-slate-300">
+          <!-- Desktop table -->
+          <div class="hidden xl:block overflow-x-auto">
+            <table class="w-full table-fixed [overflow-wrap:anywhere] text-left text-sm text-slate-600 dark:text-slate-300">
+              <colgroup>
+                <col class="w-[25%]" />
+                <col class="w-[13%]" />
+                <col class="w-[14%]" />
+                <col class="w-[14%]" />
+                <col class="w-[14%]" />
+                <col class="w-[20%]" />
+              </colgroup>
               <thead class="bg-slate-50 dark:bg-slate-800 text-xs font-bold uppercase text-slate-500 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
-                <tr [appListHeaders]="list">
-                  <th scope="col" class="py-3.5 px-4 text-right">{{ 'common.actions' | t }}</th>
+                <tr>
+                  @for (field of list.fields; track field.key) {
+                    <th scope="col" class="px-2 py-1" [attr.aria-sort]="list.ariaSort(field.key)">
+                      <button type="button" class="inline-flex items-center gap-2 min-h-11 text-left uppercase cursor-pointer"
+                        (click)="list.sortBy(field.key)">
+                        {{ field.label | t }}
+                        <i aria-hidden="true" [class]="list.sortKey() !== field.key ? 'pi pi-sort-alt'
+                          : list.descending() ? 'pi pi-sort-amount-down' : 'pi pi-sort-amount-up-alt'"></i>
+                      </button>
+                    </th>
+                  }
+                  <th scope="col" class="py-3.5 px-2 text-right">{{ 'common.actions' | t }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                 @for (b of list.rows(); track b.id) {
                   <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
-                    <td class="py-3.5 px-4">
+                    <td class="py-3.5 px-2">
                       <div class="flex items-center gap-3">
                         <img
                           [src]="b.imageUrl"
@@ -177,29 +202,29 @@ import { I18nService, TranslatePipe } from '../../core/i18n';
                           class="w-12 h-12 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0"
                         />
                         <div class="min-w-0">
-                          <div class="font-bold text-slate-900 dark:text-slate-100 truncate max-w-xs">{{ b.title }}</div>
+                          <div class="font-bold text-slate-900 dark:text-slate-100 truncate">{{ b.title }}</div>
                           @if (b.targetUrl) {
-                            <div class="text-xs text-indigo-600 dark:text-indigo-400 truncate max-w-xs">{{ b.targetUrl }}</div>
+                            <div class="text-xs text-indigo-600 dark:text-indigo-400 truncate">{{ b.targetUrl }}</div>
                           }
                         </div>
                       </div>
                     </td>
-                    <td class="py-3.5 px-4">
+                    <td class="py-3.5 px-2">
                       <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800">
                         {{ b.targetPlanCode || 'TẤT CẢ' }}
                       </span>
                     </td>
-                    <td class="py-3.5 px-4 text-xs whitespace-nowrap font-mono tabular-nums">
-                    {{ b.validFromUtc ? (b.validFromUtc | businessDateTime) : 'Ngay lập tức' }}
-                  </td>
-                  <td class="py-3.5 px-4 text-xs whitespace-nowrap font-mono tabular-nums">
-                    {{ b.validToUtc ? (b.validToUtc | businessDateTime) : 'Không giới hạn' }}
+                    <td class="py-3.5 px-2 text-xs tabular-nums">
+                      {{ b.validFromUtc ? (b.validFromUtc | businessDateTime) : (vi() ? 'Ngay lập tức' : 'Immediately') }}
                     </td>
-                    <td class="py-3.5 px-4">
+                    <td class="py-3.5 px-2 text-xs tabular-nums">
+                      {{ b.validToUtc ? (b.validToUtc | businessDateTime) : (vi() ? 'Không giới hạn' : 'No end date') }}
+                    </td>
+                    <td class="py-3.5 px-2">
                       <app-status-badge [status]="b.isActive" type="boolean" />
                     </td>
-                    <td class="py-3.5 px-4 text-right">
-                      <div class="inline-flex items-center gap-2">
+                    <td class="py-3.5 px-2 text-right">
+                      <div class="inline-flex flex-wrap justify-end items-center gap-2">
                         <button
                           type="button"
                           (click)="toggleBannerActive(b)" [disabled]="busy()"
@@ -230,7 +255,7 @@ import { I18nService, TranslatePipe } from '../../core/i18n';
               </tbody>
             </table>
           </div>
-          </div>
+        </div>
         }
       }
     </div>
@@ -377,7 +402,9 @@ export class AdminBannersPage implements OnInit {
     { key: 'validToUtc', label: 'adminBanners.endAt', value: b => b.validToUtc ? Date.parse(b.validToUtc) : Infinity },
     { key: 'isActive', label: 'common.status', value: b => b.isActive ? 0 : 1 },
   ], b => [b.title, b.targetPlanCode, b.targetUrl].join(' '));
+
   readonly isLoading = signal(false);
+  readonly loadFailed = signal(false);
   readonly isSaving = signal(false);
   readonly confirming = signal(false);
   readonly busy = computed(() => this.isSaving() || this.confirming() || this.isLoading());
@@ -424,6 +451,7 @@ export class AdminBannersPage implements OnInit {
 
   loadBanners(): void {
     if (this.busy() || this.showModal()) return;
+    this.loadFailed.set(false);
     this.isLoading.set(true);
     this.bannerService
       .getAllBanners()
@@ -434,6 +462,7 @@ export class AdminBannersPage implements OnInit {
           this.isLoading.set(false);
         },
         error: err => {
+          this.loadFailed.set(true);
           this.isLoading.set(false);
           this.alertService.error(err?.error?.message || 'Không thể tải danh sách Banner.');
         }
