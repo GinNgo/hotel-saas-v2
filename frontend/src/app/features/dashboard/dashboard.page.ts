@@ -23,12 +23,10 @@ import { PaymentService } from '../../core/services/payment.service';
 import { PropertyManagementService } from '../../core/services/property-management.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { AuditLogService } from '../../core/services/audit-log.service';
-import { AdminPlansService } from '../../core/services/admin-plans.service';
-import { AdminContractsService } from '../../core/services/admin-contracts.service';
+import { PlatformDashboardComponent } from './platform-dashboard.component';
 import {
   DashboardSummaryDto,
-  PlatformGovernanceService,
-  PlatformOverviewDto
+  PlatformGovernanceService
 } from '../../core/services/platform-governance.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { RoomDto } from '../../core/models/room.model';
@@ -38,13 +36,9 @@ import { PaymentSummaryDto } from '../../core/models/payment.model';
 import { TenantPropertySummaryDto } from '../../core/models/public-booking.model';
 import { TenantSubscriptionDto } from '../../core/models/subscription.model';
 import { AuditLogListItem } from '../../core/models/audit-log.model';
-import { AdminSubscriptionPlanDto } from '../../core/models/admin-plan.model';
-import { TenantContractDto } from '../../core/models/admin-contract.model';
-import { ChartCardComponent, ChartCardDataset } from '../../shared/components/chart-card/chart-card.component';
 import { RevenueChartsComponent } from '../../shared/components/revenue-charts/revenue-charts.component';
 import { BusinessDatePipe } from '../../shared/pipes/business-date.pipe';
 import {
-  computePlatformMetrics,
   computeChainHqMetrics,
   computePropertyRoomMetrics
 } from '../../core/utils/dashboard-metrics.util';
@@ -58,7 +52,6 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { I18nService, TranslatePipe } from '../../core/i18n';
 
 export type DashboardViewMode = 'PLATFORM' | 'HQ' | 'PROPERTY';
-type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValue' | 'status';
 
 /**
  * Trang Dashboard Đa Ngữ Cảnh (Multi-Context Executive & Operational Dashboard):
@@ -70,7 +63,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
   selector: 'app-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, PageHeaderComponent, EmptyStateComponent, StatusBadgeComponent, ChartCardComponent, RevenueChartsComponent, BusinessDatePipe, VndCurrencyPipe, TranslatePipe],
+  imports: [CommonModule, RouterLink, PageHeaderComponent, EmptyStateComponent, StatusBadgeComponent, PlatformDashboardComponent, RevenueChartsComponent, BusinessDatePipe, VndCurrencyPipe, TranslatePipe],
   templateUrl: './dashboard.page.html',
   styleUrls: ['../management.css', './dashboard.page.css']
 })
@@ -97,8 +90,6 @@ export class DashboardPage implements OnInit {
   private readonly propertyService = inject(PropertyManagementService);
   private readonly subscriptionService = inject(SubscriptionService);
   private readonly auditLogService = inject(AuditLogService);
-  private readonly adminPlansService = inject(AdminPlansService);
-  private readonly adminContractsService = inject(AdminContractsService);
   private readonly platformGovernanceService = inject(PlatformGovernanceService, { optional: true });
 
   readonly currentUser = toSignal(this.authService.currentUser$, {
@@ -129,61 +120,6 @@ export class DashboardPage implements OnInit {
 
   readonly viewMode = signal<'HQ' | 'PROPERTY'>('PROPERTY');
   readonly switchingBranchId = signal<string | null>(null);
-
-  // Platform SuperAdmin state
-  readonly loadingPlatform = signal(false);
-  readonly platformOverview = signal<PlatformOverviewDto | null>(null);
-  readonly platformPlans = signal<AdminSubscriptionPlanDto[]>([]);
-  readonly platformContracts = signal<TenantContractDto[]>([]);
-  readonly contractSortField = signal<PlatformContractSortField>('contractValue');
-  readonly contractSortDir = signal<'asc' | 'desc'>('desc');
-  readonly platformMetrics = computed(() =>
-    computePlatformMetrics(this.platformPlans(), this.platformContracts())
-  );
-
-  readonly sortedPlatformContracts = computed<TenantContractDto[]>(() => {
-    const list = [...this.platformContracts()];
-    const field = this.contractSortField();
-    const dir = this.contractSortDir() === 'asc' ? 1 : -1;
-    return list.sort((a, b) => {
-      if (field === 'contractValue') {
-        return ((a.contractValue ?? 0) - (b.contractValue ?? 0)) * dir;
-      }
-      return String(a[field] ?? '').localeCompare(String(b[field] ?? ''), 'vi') * dir;
-    });
-  });
-
-  readonly platformPlanChartLabels = computed<readonly string[]>(() => {
-    const breakdown = this.platformOverview()?.planBreakdown ?? [];
-    if (breakdown.length > 0) {
-      return breakdown.map(p => `${p.name} (${p.activeTenantsCount} Tenant)`);
-    }
-    return this.platformPlans().map(p => p.name);
-  });
-
-  readonly platformPlanChartDatasets = computed<readonly ChartCardDataset[]>(() => {
-    const breakdown = this.platformOverview()?.planBreakdown ?? [];
-    if (breakdown.length > 0) {
-      return [
-        {
-          label: 'MRR ước tính',
-          data: breakdown.map(p => p.estimatedMrr),
-          backgroundColor: '#4f46e5',
-          borderColor: '#4338ca'
-        }
-      ];
-    }
-    const plans = this.platformPlans();
-    if (plans.length === 0) return [];
-    return [
-      {
-        label: 'MRR ước tính',
-        data: plans.map(p => p.estimatedMonthlyRevenue ?? 0),
-        backgroundColor: '#4f46e5',
-        borderColor: '#4338ca'
-      }
-    ];
-  });
 
   // Chain HQ state
   readonly loadingHq = signal(false);
@@ -251,22 +187,21 @@ export class DashboardPage implements OnInit {
 
   constructor() {
     effect(() => {
-      const platform = this.isSuperAdmin();
+      if (this.isSuperAdmin()) {
+        this.clearProperty();
+        this.clearChainHq();
+        return;
+      }
       const propertyId = this.authService.activePropertyId();
       const mode = this.viewMode();
       untracked(() => {
-        if (platform) {
-          this.loadPlatformDashboard();
-        } else if (mode === 'HQ') {
+        if (mode === 'HQ') {
           this.clearProperty();
           this.loadChainHqData();
         } else if (!propertyId && this.canViewChainHq()) {
           this.viewMode.set('HQ');
         } else {
-          this.cancelHq.next();
-          this.chainProperties.set([]);
-          this.chainAuditLogs.set([]);
-          this.subscription.set(null);
+          this.clearChainHq();
           this.loadDashboardData();
         }
       });
@@ -281,20 +216,6 @@ export class DashboardPage implements OnInit {
         this.viewMode.set('PROPERTY');
       }
     });
-  }
-
-  toggleContractSort(field: PlatformContractSortField): void {
-    if (this.contractSortField() === field) {
-      this.contractSortDir.update(d => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.contractSortField.set(field);
-      this.contractSortDir.set(field === 'contractValue' ? 'desc' : 'asc');
-    }
-  }
-
-  getContractAriaSort(field: PlatformContractSortField): 'ascending' | 'descending' | 'none' {
-    if (this.contractSortField() !== field) return 'none';
-    return this.contractSortDir() === 'asc' ? 'ascending' : 'descending';
   }
 
   quickSwitchBranch(propertyId: string): void {
@@ -318,53 +239,19 @@ export class DashboardPage implements OnInit {
       });
   }
 
-  loadPlatformDashboard(): void {
-    this.loadingPlatform.set(true);
-
-    this.platformGovernanceService
-      ?.getPlatformOverview()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: overview => {
-          this.platformOverview.set(overview);
-        },
-        error: () => {
-          this.platformOverview.set(null);
-        }
-      });
-
-    this.adminPlansService
-      .getAllPlans()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: plans => {
-          this.platformPlans.set(plans || []);
-          this.loadingPlatform.set(false);
-        },
-        error: () => {
-          this.loadingPlatform.set(false);
-        }
-      });
-
-    this.adminContractsService
-      .getAllContracts()
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: contracts => {
-          this.platformContracts.set(contracts || []);
-        },
-        error: () => {}
-      });
+  private clearChainHq(): void {
+    this.cancelHq.next();
+    this.loadingHq.set(false);
+    this.chainProperties.set([]);
+    this.chainAuditLogs.set([]);
+    this.subscription.set(null);
   }
 
   loadChainHqData(): void {
     if (this.isSuperAdmin()) return;
-    this.cancelHq.next();
+    this.clearChainHq();
     this.hqError.set(false);
     this.lastUpdated.set(null);
-    this.chainProperties.set([]);
-    this.subscription.set(null);
-    this.chainAuditLogs.set([]);
 
     if (this.authService.hasPermission('PROPERTIES', 1)) {
       this.loadingHq.set(true);

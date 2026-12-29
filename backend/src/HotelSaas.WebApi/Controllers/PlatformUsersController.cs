@@ -1,3 +1,4 @@
+using HotelSaas.Application.Common.Models;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -39,11 +40,13 @@ public sealed class PlatformUsersController : ControllerBase
         [FromQuery] GlobalUserRole? role,
         [FromQuery] bool? isActive,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 50,
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
+        [FromQuery] PlatformUserSortBy? sortBy = null,
+        [FromQuery] PlatformUserSortDirection sortDirection = PlatformUserSortDirection.Asc,
         CancellationToken ct = default)
     {
         return Ok(await _mediator.Send(
-            new GetPlatformUsersQuery(search, role, isActive, page, pageSize),
+            new GetPlatformUsersQuery(search, role, isActive, page, pageSize, sortBy, sortDirection),
             ct));
     }
 

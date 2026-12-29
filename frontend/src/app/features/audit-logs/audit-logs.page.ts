@@ -1,3 +1,4 @@
+import { ListQueryService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -17,7 +18,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ScrollingModule } from '@angular/cdk/scrolling';
-import { EMPTY, expand, map, reduce } from 'rxjs';
+import { EMPTY, Subject, expand, finalize, map, reduce, takeUntil } from 'rxjs';
 import { downloadBlob } from '../../core/utils/download-blob';
 import {
   BUSINESS_TIMEZONE, getStartOfDayUtc, getStartOfNextDayUtc, getTodayVnDateString
@@ -27,7 +28,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import { PropertyManagementService } from '../../core/services/property-management.service';
 import { PagedResult } from '../../core/models/api-response.model';
-import { AuditFieldChange, AuditLogDetail, AuditLogFilterParams, AuditLogListItem } from '../../core/models/audit-log.model';
+import { AuditFieldChange, AuditLogDetail, AuditLogFilterParams, AuditLogListItem, AuditSortField } from '../../core/models/audit-log.model';
 import {
   AUDIT_ACTION_OPTIONS,
   PLATFORM_AUDIT_ENTITY_OPTIONS,
@@ -44,8 +45,6 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 import { DateRangeFilterComponent, DateRangeFilterValue } from '../../shared/components/date-range-filter/date-range-filter.component';
 import { BusinessDatePipe, BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
 import { TranslatePipe } from '../../core/i18n';
-
-type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
 
 @Component({
   selector: 'app-audit-logs-page',
@@ -262,7 +261,9 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
               <div class="animate-spin motion-reduce:animate-none w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full mx-auto"></div>
               <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Đang tải nhật ký hoạt động...</p>
             </div>
-          } @else if (sortedAuditLogs().length === 0) {
+          } @else if (errorMessage()) {
+            <button type="button" class="min-h-11 px-4" (click)="loadAuditLogs()">{{ 'common.retry' | t }}</button>
+          } @else if (auditLogs().length === 0) {
             <div class="p-8">
               <app-empty-state
                 title="Không tìm thấy hoạt động"
@@ -271,9 +272,25 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
               ></app-empty-state>
             </div>
           } @else {
+            <div class="flex gap-2 p-4 md:hidden">
+              <select aria-label="Sắp xếp nhật ký theo" class="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs"
+                      [ngModel]="sortField()" (ngModelChange)="toggleSort($event)">
+                <option value="createdAtUtc">Thời gian</option>
+                <option value="propertyName">Chi nhánh / Doanh nghiệp</option>
+                <option value="userFullName">Người thực hiện</option>
+                <option value="action">Hành động</option>
+                <option value="entityName">Đối tượng</option>
+              </select>
+              <button type="button" class="min-h-11 min-w-11 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold"
+                      (click)="toggleSort(sortField())">
+                <i class="pi" [ngClass]="getSortIcon(sortField())" aria-hidden="true"></i>
+                {{ sortDirection() === 'asc' ? 'Tăng dần' : 'Giảm dần' }}
+              </button>
+            </div>
+
             <!-- Mobile Stacked Cards (<768px) -->
             <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800" data-testid="audit-mobile-cards">
-              @for (log of sortedAuditLogs(); track log.id) {
+              @for (log of auditLogs(); track log.id) {
                 <article class="p-4 space-y-2.5 text-xs">
                   <div class="flex items-start justify-between gap-2">
                     <div class="space-y-1 min-w-0">
@@ -323,7 +340,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
             </div>
 
             <!-- Desktop: Virtual Scroll Viewport when > 50 rows, standard Table when <= 50 rows -->
-            @if (sortedAuditLogs().length > 50) {
+            @if (auditLogs().length > 50) {
               <div class="hidden md:block" data-testid="audit-virtual-scroll-container">
                 <div class="bg-slate-50/80 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700 grid grid-cols-12 gap-2 px-4 py-3">
                   <div class="col-span-2">
@@ -332,7 +349,12 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
                       <i class="pi text-xs" [ngClass]="getSortIcon('createdAtUtc')" aria-hidden="true"></i>
                     </button>
                   </div>
-                  <div class="col-span-2">Chi nhánh / Doanh nghiệp</div>
+                  <div class="col-span-2">
+                    <button type="button" (click)="toggleSort('propertyName')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
+                      <span>Chi nhánh / Doanh nghiệp</span>
+                      <i class="pi text-xs" [ngClass]="getSortIcon('propertyName')" aria-hidden="true"></i>
+                    </button>
+                  </div>
                   <div class="col-span-2">
                     <button type="button" (click)="toggleSort('userFullName')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
                       <span>Người thực hiện</span>
@@ -357,7 +379,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
 
                 <cdk-virtual-scroll-viewport itemSize="84" class="h-[600px] w-full">
                   <div
-                    *cdkVirtualFor="let log of sortedAuditLogs(); trackBy: trackByLogId"
+                    *cdkVirtualFor="let log of auditLogs(); trackBy: trackByLogId"
                     class="grid grid-cols-12 gap-2 items-center px-4 py-3 border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/60 dark:hover:bg-slate-800/50 text-xs text-slate-700 dark:text-slate-200"
                   >
                     <div class="col-span-2 font-mono tabular-nums whitespace-nowrap">
@@ -422,7 +444,12 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
                           <i class="pi text-xs" [ngClass]="getSortIcon('createdAtUtc')" aria-hidden="true"></i>
                         </button>
                       </th>
-                      <th scope="col" class="py-3 px-4">Chi nhánh / Doanh nghiệp</th>
+                      <th scope="col" class="py-3 px-4" [attr.aria-sort]="getAriaSort('propertyName')">
+                        <button type="button" (click)="toggleSort('propertyName')" class="inline-flex items-center gap-1.5 font-bold uppercase cursor-pointer hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded">
+                          <span>Chi nhánh / Doanh nghiệp</span>
+                          <i class="pi text-xs" [ngClass]="getSortIcon('propertyName')" aria-hidden="true"></i>
+                        </button>
+                      </th>
                       <th scope="col" class="py-3 px-4" [attr.aria-sort]="getAriaSort('userFullName')">
                         <button type="button" (click)="toggleSort('userFullName')" class="inline-flex items-center gap-1.5 font-bold uppercase cursor-pointer hover:text-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 rounded">
                           <span>Người thực hiện</span>
@@ -446,7 +473,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                    @for (log of sortedAuditLogs(); track log.id) {
+                    @for (log of auditLogs(); track log.id) {
                       <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/50 transition-colors">
                         <!-- Thời gian -->
                         <td class="py-3.5 px-4 font-mono text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap tabular-nums">
@@ -895,34 +922,20 @@ export class AuditLogsPage implements OnInit {
   readonly tenantEntityOptions = TENANT_AUDIT_ENTITY_OPTIONS;
   readonly platformEntityOptions = PLATFORM_AUDIT_ENTITY_OPTIONS;
 
+  private readonly reload = new Subject<void>();
+  private appliedSearch?: string;
   readonly loading = signal(false);
   readonly exporting = signal(false);
   readonly errorMessage = signal('');
   readonly auditLogs = signal<AuditLogListItem[]>([]);
   readonly propertyOptions = signal<Array<{ id: string; name: string; code?: string | null }>>([]);
   readonly totalRecords = signal(0);
-  readonly currentPage = signal(1);
-  readonly pageSize = signal(20);
+  readonly list = new ListQueryService<AuditSortField>([], 'createdAtUtc', 'desc');
+  readonly currentPage = this.list.page;
+  readonly pageSize = this.list.pageSize;
 
-  readonly sortField = signal<AuditSortField>('createdAtUtc');
-  readonly sortDirection = signal<'asc' | 'desc'>('desc');
-
-  readonly sortedAuditLogs = computed<AuditLogListItem[]>(() => {
-    const items = [...this.auditLogs()];
-    const field = this.sortField();
-    const dir = this.sortDirection() === 'asc' ? 1 : -1;
-
-    return items.sort((a, b) => {
-      if (field === 'createdAtUtc') {
-        const ta = new Date(a.createdAtUtc).getTime() || 0;
-        const tb = new Date(b.createdAtUtc).getTime() || 0;
-        return (ta - tb) * dir;
-      }
-      const va = String(a[field] ?? '');
-      const vb = String(b[field] ?? '');
-      return va.localeCompare(vb, 'vi') * dir;
-    });
-  });
+  readonly sortField = computed(() => this.list.sortBy() ?? 'createdAtUtc');
+  readonly sortDirection = this.list.direction;
 
   readonly isDetailModalOpen = signal(false);
   readonly isDetailLoading = signal(false);
@@ -985,6 +998,7 @@ export class AuditLogsPage implements OnInit {
       effect(() => {
         const propId = this.authService.activePropertyId();
         untracked(() => {
+          if (this.hasInitialLoaded && this.selectedPropertyId === (propId || '')) return;
           this.selectedPropertyId = propId || '';
           if (this.isAuthorized()) {
             this.hasInitialLoaded = true;
@@ -1003,6 +1017,7 @@ export class AuditLogsPage implements OnInit {
       this.loadPropertyOptions();
     }
     if (!this.hasInitialLoaded && this.isAuthorized()) {
+      this.hasInitialLoaded = true;
       this.loadAuditLogs();
     }
   }
@@ -1067,17 +1082,12 @@ export class AuditLogsPage implements OnInit {
   }
 
   toggleSort(field: AuditSortField): void {
-    if (this.sortField() === field) {
-      this.sortDirection.update(d => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.sortField.set(field);
-      this.sortDirection.set(field === 'createdAtUtc' ? 'desc' : 'asc');
-    }
+    this.list.sort(field, field === 'createdAtUtc' ? 'desc' : 'asc');
+    this.loadAuditLogs();
   }
 
   getAriaSort(field: AuditSortField): 'ascending' | 'descending' | 'none' {
-    if (this.sortField() !== field) return 'none';
-    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
+    return this.list.ariaSort(field);
   }
 
   getSortIcon(field: AuditSortField): string {
@@ -1095,6 +1105,8 @@ export class AuditLogsPage implements OnInit {
       ? new Date(Date.parse(endExclusive) - 1).toISOString().replace('Z', '999Z')
       : undefined;
     return {
+      sortBy: this.sortField(),
+      sortDirection: this.sortDirection(),
       action: this.selectedAction.trim() || undefined,
       entityName: this.selectedEntityName.trim() || undefined,
       propertyId: this.getEffectivePropertyId(),
@@ -1105,18 +1117,25 @@ export class AuditLogsPage implements OnInit {
   }
 
   loadAuditLogs(): void {
+    this.reload.next();
+    this.auditLogs.set([]);
+    this.totalRecords.set(0);
     this.loading.set(true);
     this.errorMessage.set('');
 
+    const filters = this.auditFilters();
+    const nextSearch = filters.search ?? undefined;
+    if (this.appliedSearch !== nextSearch) this.currentPage.set(1);
+    this.appliedSearch = nextSearch;
     const params: AuditLogFilterParams = {
-      ...this.auditFilters(),
+      ...filters,
       page: this.currentPage(),
       pageSize: this.pageSize()
     };
 
     this.auditLogService
       .getAuditLogs(params)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.reload), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
           this.loading.set(false);
@@ -1164,8 +1183,8 @@ export class AuditLogsPage implements OnInit {
     this.fromUtc = '';
     this.toUtc = '';
     this.searchKeyword = '';
+    this.list.setSort(null);
     this.dateRangeFilter?.clearWithoutEmit();
-    this.currentPage.set(1);
     this.loadAuditLogs();
   }
 
@@ -1173,6 +1192,7 @@ export class AuditLogsPage implements OnInit {
    * Xuất danh sách nhật ký hoạt động hiện tại ra file CSV theo chuẩn báo cáo kiểm toán doanh nghiệp.
    */
   exportToCsv(): void {
+    if (this.loading() || this.exporting() || this.errorMessage()) return;
     if (this.auditLogs().length === 0) {
       this.alertService.toastWarning('Không có dữ liệu nhật ký hoạt động để xuất file CSV.');
       return;
@@ -1194,7 +1214,7 @@ export class AuditLogsPage implements OnInit {
     const MAX_EXPORT_ROWS = 1000;
     let latestServerTotal = totalCount;
 
-    const baseParams = this.auditFilters();
+    const baseParams = { ...this.auditFilters(), search: this.appliedSearch };
     const fetchPage = (page: number) =>
       this.auditLogService
         .getAuditLogs({ ...baseParams, page, pageSize: EXPORT_PAGE_SIZE })
@@ -1224,16 +1244,16 @@ export class AuditLogsPage implements OnInit {
           acc.push(...data.items.slice(0, MAX_EXPORT_ROWS - acc.length));
           return acc;
         }, []),
-        takeUntilDestroyed(this.destroyRef)
+        takeUntil(this.reload),
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.exporting.set(false))
       )
       .subscribe({
         next: collected => {
-          this.exporting.set(false);
           const hitCap = collected.length >= MAX_EXPORT_ROWS && latestServerTotal > MAX_EXPORT_ROWS;
           this.generateAndDownloadCsv(collected, hitCap ? latestServerTotal : undefined);
         },
         error: () => {
-          this.exporting.set(false);
           this.alertService.toastError('Không thể tải đủ các trang nhật ký để xuất CSV. Vui lòng thử lại.');
         }
       });
@@ -1324,8 +1344,7 @@ export class AuditLogsPage implements OnInit {
   }
 
   onPageSizeChange(size: number): void {
-    this.pageSize.set(size);
-    this.currentPage.set(1);
+    this.list.resize(size);
     this.loadAuditLogs();
   }
 

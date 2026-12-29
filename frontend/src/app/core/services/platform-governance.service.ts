@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { ListQueryService } from './list-query.service';
+import { HttpContext, HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -236,7 +237,11 @@ export interface CreatePlatformAdminRequest {
   phoneNumber?: string | null;
 }
 
+export type PlatformUserSortField = 'fullName' | 'email' | 'globalRole' | 'tenantName' | 'createdAtUtc' | 'isActive';
+
 export interface PlatformUsersQueryFilters {
+  sortBy?: PlatformUserSortField;
+  sortDirection?: 'asc' | 'desc';
   search?: string;
   role?: PlatformGlobalRole | 'ALL' | '';
   isActive?: boolean | null;
@@ -306,9 +311,9 @@ export class PlatformGovernanceService {
       .pipe(map(res => unwrapPayload(res)));
   }
 
-  getPlatformOverview(): Observable<PlatformOverviewDto> {
+  getPlatformOverview(context?: HttpContext): Observable<PlatformOverviewDto> {
     return this.http
-      .get<ApiEnvelope<PlatformOverviewDto> | PlatformOverviewDto>(`${this.baseUrl}/platform/overview`)
+      .get<ApiEnvelope<PlatformOverviewDto> | PlatformOverviewDto>(`${this.baseUrl}/platform/overview`, { context })
       .pipe(map(res => unwrapPayload(res)));
   }
 
@@ -394,21 +399,16 @@ export class PlatformGovernanceService {
   }
 
   getPlatformUsers(filters?: PlatformUsersQueryFilters): Observable<PlatformUsersResponseDto> {
-    let params = new HttpParams();
-    if (filters?.search?.trim()) {
-      params = params.set('search', filters.search.trim());
-    }
+    let params = ListQueryService.queryParams({
+      ...filters,
+      page: filters?.page && filters.page > 0 ? filters.page : undefined,
+      pageSize: filters?.pageSize && filters.pageSize > 0 ? filters.pageSize : undefined
+    });
     if (filters?.role && filters.role !== 'ALL') {
       params = params.set('role', filters.role);
     }
     if (typeof filters?.isActive === 'boolean') {
       params = params.set('isActive', String(filters.isActive));
-    }
-    if (typeof filters?.page === 'number' && filters.page > 0) {
-      params = params.set('page', String(filters.page));
-    }
-    if (typeof filters?.pageSize === 'number' && filters.pageSize > 0) {
-      params = params.set('pageSize', String(filters.pageSize));
     }
 
     return this.http

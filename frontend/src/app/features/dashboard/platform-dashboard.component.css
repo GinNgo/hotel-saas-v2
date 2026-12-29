@@ -1,0 +1,52 @@
+:host {
+  display: block;
+  color: var(--text-primary);
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+section {
+  border: 1px solid var(--border-subtle);
+  border-radius: 1rem;
+  background: var(--surface-card, white);
+  padding: 1.25rem;
+  min-width: 0;
+}
+h2 { font-size: 1rem; font-weight: 700; }
+header, .line { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+header { margin-bottom: .5rem; }
+small { font-size: .8125rem; color: var(--text-secondary); }
+td small, article > small { display: block; }
+a, button {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 44px;
+  font-weight: 600;
+  color: var(--brand-primary);
+}
+a:hover, button:hover:enabled { text-decoration: underline; }
+button:disabled { cursor: wait; color: var(--text-secondary); }
+.primary, .refresh { padding: 0 .875rem; border-radius: .75rem; }
+.primary { background: var(--brand-primary); color: var(--brand-primary-fg); }
+.primary:hover { background: var(--brand-primary-hover); text-decoration: none; }
+.refresh { border: 1px solid var(--border-subtle); color: var(--text-primary); }
+article, td { padding-block: .75rem; border-top: 1px solid var(--border-subtle); }
+th button { color: var(--text-secondary); font-size: .8125rem; }
+td, th { text-align: left; padding-inline: .5rem; }
+td:nth-child(3), th:nth-child(3) { text-align: right; }
+td:last-child, th:last-child { text-align: right; }
+@media (max-width: 767px) {
+  section { padding: 1rem; }
+  thead { display: block; }
+  thead tr { display: grid; grid-template-columns: 1fr 1fr; }
+  th:nth-child(2), th:last-child { text-align: right; }
+  th:nth-child(3) { text-align: left; }
+  tr { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .25rem; }
+  tbody tr { padding-block: .75rem; border-top: 1px solid var(--border-subtle); align-items: center; }
+  td, th { padding: 0; border: none; }
+  td { max-width: 54%; }
+  td:nth-child(2) { order: 3; width: 50%; }
+  td:last-child { order: 4; max-width: 46%; }
+  th button { font-size: .75rem; gap: .25rem; }
+}

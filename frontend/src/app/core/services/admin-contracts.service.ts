@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpContext, HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -9,6 +9,10 @@ import {
   UpdateContractStatusRequest,
   ContractBillingCycle
 } from '../models/admin-contract.model';
+
+export type ContractPreviewField = 'contractNumber' | 'tenantName' | 'contractValue' | 'status';
+export type ContractPreview = Pick<TenantContractDto,
+  ContractPreviewField | 'id' | 'planName' | 'representativeName'>;
 
 interface ApiEnvelope<T> {
   data?: T;
@@ -26,10 +30,16 @@ export class AdminContractsService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/admin/contracts`;
 
-  getAllContracts(): Observable<TenantContractDto[]> {
-    return this.http.get<ApiEnvelope<TenantContractDto[]> | TenantContractDto[]>(this.apiUrl).pipe(
+  getAllContracts(context?: HttpContext): Observable<TenantContractDto[]> {
+    return this.http.get<ApiEnvelope<TenantContractDto[]> | TenantContractDto[]>(this.apiUrl, { context }).pipe(
       map(res => unwrapResponse(res))
     );
+  }
+
+  getContractPreview(sortBy: ContractPreviewField, sortDirection: 'asc' | 'desc', context: HttpContext) {
+    return this.http.get<ApiEnvelope<ContractPreview[]> | ContractPreview[]>(`${this.apiUrl}/preview`, {
+      context, params: { sortBy, sortDirection }
+    }).pipe(map(res => unwrapResponse(res)));
   }
 
   getContractById(id: string): Observable<TenantContractDto> {

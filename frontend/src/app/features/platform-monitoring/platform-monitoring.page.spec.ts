@@ -613,4 +613,57 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     expect(el.querySelector('[data-testid="mon-tier-card-4"]')?.textContent).toContain('Chưa có dữ liệu');
     expect(el.querySelector('[data-testid="mon-traces-section"]')?.getAttribute('aria-busy')).toBe('false');
   });
+
+  it('filters payments by plan and normalized name, sorts both ways and keeps the original queue', () => {
+    const first = overviewDto.pendingSubscriptionPayments[0];
+    const other = { ...first, tenantName: 'Đông Hải', paymentId: 'new', amountVnd: 9000 };
+    component.overview.set({ ...overviewDto, pendingSubscriptionPayments: [first, other] });
+    fixture.detectChanges();
+    const section: HTMLElement = fixture.nativeElement.querySelector('[data-testid="mon-pending-subscriptions-section"]');
+    const th = section.querySelectorAll('th')[2];
+    th.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(th.getAttribute('aria-sort')).toBe('ascending');
+    expect(section.querySelector('tbody tr')?.textContent).toContain('Đông Hải');
+    th.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(th.getAttribute('aria-sort')).toBe('descending');
+    expect(section.querySelector('tbody tr')?.textContent).toContain(first.tenantName);
+    component.paymentsList.search.set('  dong  hai ');
+    component.paymentsList.status.set(first.targetTierName);
+    expect(component.paymentsList.rows()).toEqual([other]);
+    component.paymentsList.search.set('no matching payment');
+    fixture.detectChanges();
+    expect(section.querySelector('tbody tr')).toBeNull();
+    expect(section.textContent).toContain('Không có kết quả phù hợp');
+    expect(component.pendingPayments()).toEqual([first, other]);
+    component.paymentsList.reset();
+    expect(component.paymentsList.rows()).toEqual([first, other]);
+    expect(mockService.confirmPendingSubscriptionPayment).not.toHaveBeenCalled();
+  });
+
+  it('runs the selected filters immediately and locks the controls during a pending trace query', async () => {
+    await fixture.whenStable();
+    const response = new Subject<PlatformMonitoringTraceResultDto>();
+    mockService.getTraces.mockReturnValueOnce(response);
+    const root = fixture.nativeElement as HTMLElement;
+    const level = root.querySelector<HTMLSelectElement>('#trace-level-select')!;
+    const minutes = root.querySelector<HTMLSelectElement>('#trace-window-select')!;
+    level.value = 'Warning';
+    level.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(mockService.getTraces).toHaveBeenLastCalledWith(expect.objectContaining({ level: 'Warning' }));
+    expect(component.busy()).toBe(true);
+    await fixture.whenStable();
+    expect(minutes.disabled).toBe(true);
+    response.next(tracesDto);
+    response.complete();
+    fixture.detectChanges();
+    expect(component.busy()).toBe(false);
+    await fixture.whenStable();
+    expect(minutes.disabled).toBe(false);
+    minutes.selectedIndex = 3;
+    minutes.dispatchEvent(new Event('change'));
+    expect(mockService.getTraces).toHaveBeenLastCalledWith(expect.objectContaining({ minutes: 1440, level: 'Warning' }));
+  });
 });

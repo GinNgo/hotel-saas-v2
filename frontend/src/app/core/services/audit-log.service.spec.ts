@@ -61,6 +61,8 @@ describe('AuditLogService Unit Tests', () => {
       action: 'Update',
       entityName: 'RoomTypeRate',
       propertyId: 'prop-123',
+      sortBy: 'userFullName',
+      sortDirection: 'asc',
       page: 1,
       pageSize: 20
     }).subscribe(res => {
@@ -73,6 +75,8 @@ describe('AuditLogService Unit Tests', () => {
       req.params.get('action') === 'Update' &&
       req.params.get('entityName') === 'RoomTypeRate' &&
       req.params.get('propertyId') === 'prop-123' &&
+      req.params.get('sortBy') === 'userFullName' &&
+      req.params.get('sortDirection') === 'asc' &&
       req.params.get('page') === '1' &&
       req.params.get('pageSize') === '20'
     );

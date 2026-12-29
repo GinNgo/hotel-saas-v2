@@ -1,0 +1,146 @@
+<app-page-header [title]="'dashboard.platform.heading' | t" [subtitle]="date()">
+  <button type="button" class="refresh" [disabled]="dashboard.loading()" (click)="dashboard.refresh()">
+    <i class="pi pi-refresh motion-reduce:animate-none" [class.animate-spin]="dashboard.loading()" aria-hidden="true"></i>
+    {{ 'common.refresh' | t }}
+  </button>
+  <a class="primary" routerLink="/platform-tenants">
+    {{ 'dashboard.platform.approvals' | t }}
+    @if (dashboard.overview.data(); as summary) {
+      <strong class="bg-white/20 rounded-md px-2">{{ summary.publishPendingBranches }}</strong>
+    }
+  </a>
+</app-page-header>
+
+<div class="space-y-5">
+  @if (dashboard.overview.data(); as o) {
+    <div class="grid gap-4 md:grid-cols-3">
+      <app-stat-card [title]="'dashboard.platform.partners' | t" [value]="o.activeTenants" [unit]="'/ ' + o.totalTenants"
+        [subtitle]="'dashboard.platform.branches' | t: { count: o.publishedBranches }">
+        <i icon class="pi pi-building" aria-hidden="true"></i>
+      </app-stat-card>
+      <app-stat-card [title]="'dashboard.platform.rooms' | t" [value]="(o.totalRooms | number) ?? ''"
+        [subtitle]="'dashboard.platform.staff' | t: { count: o.totalStaff }">
+        <i icon class="pi pi-key" aria-hidden="true"></i>
+      </app-stat-card>
+      <app-stat-card [title]="'dashboard.platform.ai' | t" [value]="(o.totalAiCalls | number) ?? ''"
+        [subtitle]="'dashboard.platform.tokens' | t: { count: (o.successfulAiCalls | number) ?? '', tokens: (o.totalAiInputTokens + o.totalAiOutputTokens | number) ?? '' }">
+        <i icon class="pi pi-sparkles" aria-hidden="true"></i>
+      </app-stat-card>
+    </div>
+    <section class="grid items-center gap-4 md:grid-cols-3">
+      <div>
+        <h2>{{ 'dashboard.platform.mrr' | t }}</h2>
+        <p class="font-bold text-2xl mt-1 text-[var(--brand-primary)]">{{ o.mrrVnd | vndCurrency }}</p>
+      </div>
+      <div class="md:border-l md:pl-6 border-[var(--border-subtle)]">
+        <h2>{{ 'dashboard.platform.collected' | t }}</h2>
+        <p class="font-semibold text-xl mt-1">{{ o.totalCollectedSaasRevenue | vndCurrency }}</p>
+      </div>
+      <div class="md:border-l md:pl-6 border-[var(--border-subtle)]">
+        <h2>{{ 'dashboard.platform.committed' | t }}</h2>
+        <p class="font-semibold text-xl mt-1">{{ o.totalCommittedContractValue | vndCurrency }}</p>
+      </div>
+    </section>
+    <div class="grid gap-5 xl:grid-cols-2">
+      @let waiting = !dashboard.hasOverviewPlans() && dashboard.plans.loading();
+      <app-chart-card class="min-w-0" [title]="'dashboard.platform.byPlan' | t"
+        [loading]="waiting" [heightPx]="224" valueUnit="₫"
+        [labels]="revenueChart().labels" [datasets]="revenueChart().datasets"
+        [emptyTitle]="'dashboard.platform.empty' | t" emptyDescription="" />
+      <app-chart-card class="min-w-0" [title]="'dashboard.platform.partnerMix' | t"
+        [loading]="waiting" [heightPx]="224" chartType="doughnut" [showLegendValues]="true"
+        [labels]="partnerChart().labels" [datasets]="partnerChart().datasets"
+        [emptyTitle]="'dashboard.platform.noPartners' | t" emptyDescription="" />
+    </div>
+  } @else if (dashboard.overview.failed()) {
+    <section role="alert" class="line">
+      {{ 'dashboard.platform.overviewError' | t }}
+      <button type="button" (click)="dashboard.overview.load()">{{ 'common.retry' | t }}</button>
+    </section>
+  } @else {
+    <section><app-skeleton-table [rows]="4" /></section>
+  }
+
+  <div class="grid gap-5 xl:grid-cols-3 items-start">
+    <section class="xl:col-span-2" [attr.aria-busy]="dashboard.contracts.loading()">
+      <header>
+        <h2 id="contracts-heading">{{ 'dashboard.platform.contracts' | t }}</h2>
+        <a routerLink="/contracts">{{ 'dashboard.platform.all' | t }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+      </header>
+      @if (dashboard.contracts.failed()) {
+        <div role="alert" class="line">
+          {{ 'dashboard.platform.contractsError' | t }}
+          <button type="button" (click)="dashboard.contracts.load()">{{ 'common.retry' | t }}</button>
+        </div>
+      } @else if (!dashboard.contracts.data()) {
+        <app-skeleton-table [rows]="5" />
+      } @else if (!contracts().length) {
+        <app-empty-state [title]="'adminContracts.emptyTitle' | t" description="" />
+      } @else {
+        <table class="w-full max-md:block" aria-labelledby="contracts-heading">
+          <thead>
+            <tr>
+              @for (column of columns; track column.field) {
+                @let selected = order.sortBy() === column.field;
+                <th scope="col" [attr.aria-sort]="selected ? (order.direction() === 'desc' ? 'descending' : 'ascending') : 'none'">
+                  <button type="button" [disabled]="dashboard.contracts.loading()" (click)="dashboard.sortContracts(column.field)">
+                    {{ column.key | t }}
+                    <i class="pi text-xs" [class]="selected ? (order.direction() === 'desc' ? 'pi-sort-amount-down' : 'pi-sort-amount-up') : 'pi-sort-alt'" aria-hidden="true"></i>
+                  </button>
+                </th>
+              }
+            </tr>
+          </thead>
+          <tbody class="max-md:block">
+            @for (c of contracts(); track c.id) {
+              <tr>
+                <td><span class="font-mono text-xs">{{ c.contractNumber }}</span><small>{{ c.planName }}</small></td>
+                <td><strong>{{ c.tenantName }}</strong><small>{{ c.representativeName }}</small></td>
+                <td class="font-semibold">{{ c.contractValue | vndCurrency }}</td>
+                <td>
+                  <app-status-badge [status]="c.status"
+                    [labelKey]="c.status === 'PendingSignature' ? 'dashboard.platform.pending' : 'adminContracts.status' + c.status"
+                    [color]="c.status === 'Active' ? 'emerald' : c.status === 'PendingSignature' ? 'amber' : 'slate'" />
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </section>
+    <section [attr.aria-busy]="dashboard.plans.loading()">
+      <header>
+        <h2>{{ 'dashboard.platform.plans' | t }}</h2>
+        <a routerLink="/plans">{{ 'dashboard.platform.configure' | t }} <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+      </header>
+      @if (dashboard.plans.failed()) {
+        <div role="alert" class="line">
+          {{ 'dashboard.platform.plansError' | t }}
+          <button type="button" (click)="dashboard.plans.load()">{{ 'common.retry' | t }}</button>
+        </div>
+      } @else if (!dashboard.plans.data()) {
+        <app-skeleton-table [rows]="3" />
+      } @else {
+        @for (plan of dashboard.plans.data(); track plan.id) {
+          <article class="space-y-1">
+            <div class="line">
+              <strong>{{ plan.name }}</strong>
+              @if (plan.isPopular) { <small>{{ 'adminPlans.isPopular' | t }}</small> }
+            </div>
+            <div class="line">
+              <small class="font-mono">{{ plan.code }}</small>
+              <span>{{ plan.monthlyPrice | vndCurrency: ('dashboard.platform.monthly' | t) }}</span>
+            </div>
+            <small>{{ 'dashboard.platform.limits' | t: {
+              branches: plan.maxProperties >= 999 ? '∞' : plan.maxProperties,
+              rooms: plan.maxRooms >= 999 ? '∞' : plan.maxRooms,
+              staff: plan.maxStaff >= 999 ? '∞' : plan.maxStaff
+            } }}</small>
+          </article>
+        } @empty {
+          <app-empty-state [title]="'adminPlans.emptyTitle' | t" description="" />
+        }
+      }
+    </section>
+  </div>
+</div>

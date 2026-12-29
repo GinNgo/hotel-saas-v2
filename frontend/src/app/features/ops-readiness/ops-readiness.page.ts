@@ -1,3 +1,5 @@
+import { removeVietnameseAccents } from '../../core/models/location.model';
+import { AdminListControlsComponent, ListHeadersComponent, TableList } from '../admin-list-controls';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -25,7 +27,7 @@ import {
 @Component({
   selector: 'app-ops-readiness-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, PageHeaderComponent, BusinessDateTimePipe, TranslatePipe],
+  imports: [AdminListControlsComponent, ListHeadersComponent, CommonModule, FormsModule, PageHeaderComponent, BusinessDateTimePipe, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -102,7 +104,7 @@ import {
             <button
               type="button"
               (click)="refreshLiveHealth()"
-              [disabled]="checkingHealth()"
+              [disabled]="checkingHealth() || loadingObsSettings() || savingObsSettings()"
               data-testid="refresh-live-health-btn"
               class="min-h-11 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
@@ -200,7 +202,11 @@ import {
           </div>
         }
 
-        @if (obsStackStatus(); as obs) {
+        @if (loadingObsSettings()) {
+          <p role="status" class="text-sm">Đang tải cấu hình giám sát…</p>
+        } @else if (obsLoadFailed()) {
+          <p role="alert" class="text-sm">Không tải được cấu hình giám sát. Vui lòng thử lại.</p>
+        } @else if (obsStackStatus(); as obs) {
           <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2" data-testid="plg-stack-status-strip">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="font-bold text-slate-700 dark:text-slate-200">
@@ -422,9 +428,13 @@ import {
             </span>
           </div>
 
+          <app-admin-list-controls [controls]="checks" [placeholder]="'platformList.testSearch' | t" />
+          @if (!checks.rows().length) {
+            <p class="p-3 text-sm" role="status">{{ 'platformList.noMatch' | t }}</p>
+          }
           <!-- Mobile Cards (< md) -->
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            @for (item of isolationResults(); track item.id) {
+            @for (item of checks.rows(); track item.id) {
               <div class="p-4 space-y-2 text-xs">
                 <div class="flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2">
@@ -434,7 +444,7 @@ import {
                     </span>
                   </div>
                   <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 tabular-nums">
-                    <i class="pi pi-check text-[10px]" aria-hidden="true"></i> PASS ({{ item.durationMs }}ms)
+                    <i class="pi pi-check text-[10px]" aria-hidden="true"></i> {{ item.passed ? 'PASS' : 'FAIL' }} ({{ item.durationMs }}ms)
                   </span>
                 </div>
                 <div class="font-semibold text-slate-800 dark:text-slate-100">{{ item.title }}</div>
@@ -450,17 +460,10 @@ import {
           <div class="hidden md:block overflow-x-auto" role="region" aria-label="Bằng chứng kiểm thử tự động" tabindex="0">
             <table class="w-full text-left border-collapse tabular-nums">
               <thead>
-                <tr class="bg-slate-50/80 dark:bg-slate-800/80 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200/80 dark:border-slate-700">
-                  <th scope="col" class="py-3 px-4">Mã Test</th>
-                  <th scope="col" class="py-3 px-4">Lớp Bảo vệ</th>
-                  <th scope="col" class="py-3 px-4">Kịch bản Kiểm định & Ngữ cảnh Gọi</th>
-                  <th scope="col" class="py-3 px-4">Kết quả Mong đợi</th>
-                  <th scope="col" class="py-3 px-4">Kết quả Thực tế</th>
-                  <th scope="col" class="py-3 px-4 text-right">Trạng thái</th>
-                </tr>
+                <tr [appListHeaders]="checks" class="bg-slate-50/80 dark:bg-slate-800/80 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200/80 dark:border-slate-700"></tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
-                @for (item of isolationResults(); track item.id) {
+                @for (item of checks.rows(); track item.id) {
                   <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
                     <td class="py-3.5 px-4 font-mono font-bold text-slate-700 dark:text-slate-200 tabular-nums">{{ item.id }}</td>
                     <td class="py-3.5 px-4">
@@ -478,7 +481,7 @@ import {
                     <td class="py-3.5 px-4 font-mono text-[11px] text-slate-800 dark:text-slate-200">{{ item.actualOutcome }}</td>
                     <td class="py-3.5 px-4 text-right">
                       <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 tabular-nums">
-                        <i class="pi pi-check text-[10px]" aria-hidden="true"></i> PASS ({{ item.durationMs }}ms)
+                        <i class="pi pi-check text-[10px]" aria-hidden="true"></i> {{ item.passed ? 'PASS' : 'FAIL' }} ({{ item.durationMs }}ms)
                       </span>
                     </td>
                   </tr>
@@ -701,7 +704,7 @@ import {
               <button
                 type="button"
                 (click)="saveObservabilitySettings()"
-                [disabled]="savingObsSettings()"
+                [disabled]="obsSettingsLocked()"
                 data-testid="save-obs-settings-btn"
                 class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs transition-colors cursor-pointer disabled:opacity-50"
               >
@@ -710,7 +713,15 @@ import {
               </button>
             </div>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            @if (loadingObsSettings()) {
+              <p role="status" class="text-sm">Đang tải cấu hình giám sát…</p>
+            } @else if (obsLoadFailed()) {
+              <div role="alert" class="flex flex-wrap items-center gap-3 text-sm">
+                Không tải được cấu hình giám sát.
+                <button type="button" class="min-h-11 underline" (click)="loadObservabilitySettings()">Thử lại</button>
+              </div>
+            }
+            <fieldset [disabled]="obsSettingsLocked()" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
               <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 space-y-1.5">
                 <label for="obs-min-level" class="block font-bold text-slate-700 dark:text-slate-200">
                   Mức log Serilog tối thiểu
@@ -779,7 +790,7 @@ import {
                   class="w-5 h-5 rounded text-amber-700 cursor-pointer shrink-0"
                 />
               </label>
-            </div>
+            </fieldset>
 
             <!-- Hướng dẫn nhanh 3 bước sử dụng -->
             <div
@@ -837,7 +848,7 @@ import {
               <div class="flex flex-wrap items-center gap-2">
                 <select
                   [ngModel]="selectedLogLevel()"
-                  (ngModelChange)="selectedLogLevel.set($event)"
+                  (ngModelChange)="selectedLogLevel.set($event); loadLokiLogs()"
                   aria-label="Lọc theo cấp độ Log"
                   data-testid="loki-level-filter"
                   class="min-h-11 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
@@ -851,7 +862,7 @@ import {
 
                 <select
                   [ngModel]="lokiWindowMinutes()"
-                  (ngModelChange)="lokiWindowMinutes.set(+$event)"
+                  (ngModelChange)="lokiWindowMinutes.set(+$event); loadLokiLogs()"
                   aria-label="Khoảng thời gian tra cứu Loki"
                   data-testid="loki-window-select"
                   class="min-h-11 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
@@ -977,7 +988,8 @@ import {
               }
             }
 
-            @if ((!lokiResult() || (!lokiResult()!.available && showSandboxLogsFallback()))) {
+            @if (lokiResult()?.available === false && showSandboxLogsFallback()) {
+              <p class="text-xs font-semibold" role="status">Dữ liệu mô phỏng · {{ filteredLogs().length }} dòng</p>
               <div class="space-y-2.5">
                 @for (log of filteredLogs(); track log.correlationId) {
                   <div class="p-3.5 rounded-xl bg-slate-900 dark:bg-slate-950 border border-slate-800 text-slate-100 font-mono text-[11px] space-y-1.5">
@@ -1054,6 +1066,11 @@ export class OpsReadinessPage implements OnInit {
   readonly formStructuredLoggingEnabled = signal<boolean>(true);
   readonly formPayloadLoggingEnabled = signal<boolean>(false);
   readonly savingObsSettings = signal<boolean>(false);
+  readonly loadingObsSettings = signal(false);
+  readonly obsLoadFailed = signal(false);
+  readonly obsSettingsLocked = computed(() =>
+    this.loadingObsSettings() || this.obsLoadFailed() || this.savingObsSettings() || !this.obsStackStatus()
+  );
   readonly obsSaveNotice = signal<{ type: 'success' | 'error'; message: string } | null>(null);
 
   readonly lokiResult = signal<LokiLogQueryResultDto | null>(null);
@@ -1065,6 +1082,16 @@ export class OpsReadinessPage implements OnInit {
   readonly activeTab = signal<'ISOLATION' | 'LOAD_TEST' | 'CICD_IAC' | 'OBSERVABILITY'>('ISOLATION');
   readonly runningSuite = signal(false);
   readonly isolationResults = signal<IsolationTestResult[]>(runAllIsolationAssertions());
+  readonly checks = new TableList<IsolationTestResult>(this.isolationResults, [
+    { key: 'id', label: 'platformList.test', value: row => row.id },
+    { key: 'category', label: 'platformList.category', value: row => row.category },
+    { key: 'title', label: 'platformList.scenario', value: row => row.title },
+    { key: 'expectedOutcome', label: 'platformList.expected', value: row => row.expectedOutcome },
+    { key: 'actualOutcome', label: 'platformList.actual', value: row => row.actualOutcome },
+    { key: 'passed', label: 'common.status', value: row => Number(row.passed) }
+  ], row => [row.id, row.category, row.title, row.callerDesc, row.targetDesc, row.expectedOutcome,
+    row.actualOutcome, row.errorCode].join(' '), { label: 'platformList.category', value: row => row.category });
+
   readonly activeLoadProfile = signal<'SMOKE_50VU' | 'LOAD_150VU' | 'STRESS_500VU'>('LOAD_150VU');
   readonly selectedLogLevel = signal<'ALL' | 'Debug' | 'Information' | 'Warning' | 'Error'>('ALL');
   readonly structuredLogs = signal<StructuredLogEntry[]>(generateStructuredLogEntries());
@@ -1082,9 +1109,13 @@ export class OpsReadinessPage implements OnInit {
 
   readonly filteredLogs = computed(() => {
     const lvl = this.selectedLogLevel();
-    const all = this.structuredLogs();
-    if (lvl === 'ALL') return all;
-    return all.filter(l => l.level === lvl);
+    const term = removeVietnameseAccents(this.lokiSearchTerm());
+    return this.structuredLogs().filter(log =>
+      (lvl === 'ALL' || log.level === lvl) && (!term || removeVietnameseAccents([
+        log.correlationId, log.tenantId, log.propertyId, log.userId, log.renderedMessage,
+        log.requestPath, log.errorCode, log.statusCode
+      ].join(' ')).includes(term))
+    );
   });
 
   ngOnInit(): void {
@@ -1092,6 +1123,7 @@ export class OpsReadinessPage implements OnInit {
   }
 
   refreshLiveHealth(): void {
+    if (this.checkingHealth() || this.loadingObsSettings() || this.savingObsSettings()) return;
     this.checkingHealth.set(true);
     this.systemHealth
       .checkReadiness()
@@ -1101,22 +1133,33 @@ export class OpsReadinessPage implements OnInit {
         this.checkingHealth.set(false);
       });
 
-    if (typeof this.systemHealth.getObservabilityStatus === 'function') {
-      this.systemHealth
-        .getObservabilityStatus()
-        .pipe(
-          catchError(() => of(null)),
-          takeUntilDestroyed(this.destroyRef)
-        )
-        .subscribe(obs => {
-          if (!obs) return;
-          this.obsStackStatus.set(obs);
+    this.loadObservabilitySettings();
+  }
+
+  loadObservabilitySettings(): void {
+    if (this.loadingObsSettings() || this.savingObsSettings()) return;
+    this.loadingObsSettings.set(true);
+    this.obsLoadFailed.set(false);
+    this.obsSaveNotice.set(null);
+    this.systemHealth.getObservabilityStatus()
+      .pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef))
+      .subscribe(obs => {
+        this.loadingObsSettings.set(false);
+        if (!obs?.settings) {
+          this.obsLoadFailed.set(true);
+          return;
+        }
+        const previous = this.obsStackStatus()?.settings;
+        this.obsStackStatus.set(obs);
+        if (!previous || this.formMinLogLevel() === previous.minimumLogLevel)
           this.formMinLogLevel.set(obs.settings.minimumLogLevel);
+        if (!previous || this.formMetricsEnabled() === previous.metricsExportEnabled)
           this.formMetricsEnabled.set(obs.settings.metricsExportEnabled);
+        if (!previous || this.formStructuredLoggingEnabled() === previous.structuredRequestLoggingEnabled)
           this.formStructuredLoggingEnabled.set(obs.settings.structuredRequestLoggingEnabled);
+        if (!previous || this.formPayloadLoggingEnabled() === Boolean(previous.payloadLoggingEnabled))
           this.formPayloadLoggingEnabled.set(Boolean(obs.settings.payloadLoggingEnabled));
-        });
-    }
+      });
   }
 
   openObservabilityTab(): void {
@@ -1125,7 +1168,7 @@ export class OpsReadinessPage implements OnInit {
   }
 
   saveObservabilitySettings(): void {
-    if (typeof this.systemHealth.updateObservabilitySettings !== 'function') {
+    if (this.obsSettingsLocked() || typeof this.systemHealth.updateObservabilitySettings !== 'function') {
       return;
     }
 
@@ -1161,11 +1204,14 @@ export class OpsReadinessPage implements OnInit {
       });
   }
 
+  private logRequest = 0;
+
   loadLokiLogs(): void {
     if (typeof this.systemHealth.queryLokiLogs !== 'function') {
       return;
     }
 
+    const request = ++this.logRequest;
     this.loadingLokiLogs.set(true);
     this.systemHealth
       .queryLokiLogs({
@@ -1188,6 +1234,7 @@ export class OpsReadinessPage implements OnInit {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe(result => {
+        if (request !== this.logRequest) return;
         this.lokiResult.set(result);
         this.loadingLokiLogs.set(false);
       });

@@ -17,7 +17,7 @@ import '@angular/compiler';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { Router } from '@angular/router';
 import { AuditLogsPage } from './audit-logs.page';
 import { AuditLogService } from '../../core/services/audit-log.service';
@@ -172,6 +172,11 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
     TestBed.resetTestingModule();
   });
 
+  it('loads the initial audit scope only once across initialization and the property effect', () => {
+    fixture.detectChanges();
+    expect(mockAuditLogService.getAuditLogs).toHaveBeenCalledTimes(1);
+  });
+
   it('1. should initialize and automatically load audit logs for authorized Owner', () => {
     fixture.detectChanges();
 
@@ -179,6 +184,74 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
     expect(mockAuditLogService.getAuditLogs).toHaveBeenCalled();
     expect(component.auditLogs().length).toBe(2);
     expect(component.totalRecords()).toBe(2);
+  });
+
+  it('sorts across pages with the current filters, preserving the server order', () => {
+    fixture.detectChanges();
+    component.currentPage.set(3);
+    component.searchKeyword = '  an  ';
+    component.selectedAction = 'Update';
+    component.selectedEntityName = 'RoomTypeRate';
+    component.toggleSort('propertyName');
+    expect(mockAuditLogService.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      sortBy: 'propertyName', sortDirection: 'asc', page: 1,
+      search: 'an', action: 'Update', entityName: 'RoomTypeRate'
+    }));
+    expect(component.auditLogs()).toEqual(sampleItems);
+    component.onPageChange(2);
+    expect(mockAuditLogService.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      sortBy: 'propertyName', sortDirection: 'asc', page: 2, search: 'an'
+    }));
+    component.toggleSort('propertyName');
+    expect(mockAuditLogService.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      sortBy: 'propertyName', sortDirection: 'desc', page: 1
+    }));
+    component.resetFilters();
+    expect(mockAuditLogService.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      sortBy: 'createdAtUtc', sortDirection: 'desc', page: 1, search: undefined
+    }));
+  });
+
+  it('ignores stale responses and blocks export during a reload or failure', () => {
+    fixture.detectChanges();
+    mockAuditLogService.getAuditLogs.mockClear();
+    const stale = new Subject<unknown>();
+    const latest = new Subject<unknown>();
+    mockAuditLogService.getAuditLogs.mockReturnValueOnce(stale).mockReturnValueOnce(latest);
+    component.onFilterChange();
+    component.selectedAction = 'Update';
+    component.onFilterChange();
+    stale.next({ success: true, data: { items: sampleItems, totalCount: 2 } });
+    expect(component.loading()).toBe(true);
+    expect(component.auditLogs()).toEqual([]);
+    component.exportToCsv();
+    latest.error(new Error('offline'));
+    expect(component.loading()).toBe(false);
+    expect(component.totalRecords()).toBe(0);
+    expect(component.errorMessage()).toBeTruthy();
+    component.exportToCsv();
+    expect(mockAuditLogService.getAuditLogs).toHaveBeenCalledTimes(2);
+    expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
+  });
+
+  it('cancels an export when filters change and never downloads a partial CSV on failure', () => {
+    fixture.detectChanges();
+    component.totalRecords.set(125);
+    const pending = new Subject<unknown>();
+    mockAuditLogService.getAuditLogs.mockReturnValueOnce(pending);
+    component.exportToCsv();
+    expect(component.exporting()).toBe(true);
+    component.onFilterChange();
+    expect(component.exporting()).toBe(false);
+    expect(pending.observed).toBe(false);
+    component.totalRecords.set(125);
+    mockAuditLogService.getAuditLogs
+      .mockReturnValueOnce(of({ success: true, data: { items: sampleItems, hasNextPage: true } }))
+      .mockReturnValueOnce(of({ success: false }));
+    component.exportToCsv();
+    expect(component.exporting()).toBe(false);
+    expect(mockAlertService.toastError).toHaveBeenCalled();
+    expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
   });
 
   it('2. should block unauthorized roles (e.g. Receptionist) and display restricted access notice', () => {
@@ -226,7 +299,7 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
       toUtc: '2026-10-31T16:59:59.999999Z',
       propertyId: '22222222-2222-2222-2222-222222222222',
       page: 1,
-      pageSize: 20
+      pageSize: 10
     }));
   });
 

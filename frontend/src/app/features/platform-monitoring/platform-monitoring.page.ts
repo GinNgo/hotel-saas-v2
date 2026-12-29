@@ -1,3 +1,5 @@
+import { TranslatePipe } from '../../core/i18n';
+import { AdminListControlsComponent, ListHeadersComponent, TableList } from '../admin-list-controls';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -26,6 +28,9 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AlertService } from '../../core/services/alert.service';
 import {
+  AiUsageLogSnapshotDto,
+  PendingSubscriptionPaymentItemDto,
+  SepayTransactionSnapshotDto,
   CleanArchTierTraceDto,
   PlatformMonitoringHealthDto,
   PlatformMonitoringOverviewDto,
@@ -86,6 +91,9 @@ const SERVICE_FALLBACKS: Record<string, { name: string; icon: string }> = {
   selector: 'app-platform-monitoring-page',
   standalone: true,
   imports: [
+    AdminListControlsComponent,
+    ListHeadersComponent,
+    TranslatePipe,
     CommonModule,
     FormsModule,
     RouterLink,
@@ -218,6 +226,35 @@ export class PlatformMonitoringPage implements OnInit {
   });
 
   readonly pendingPayments = computed(() => this.overview()?.pendingSubscriptionPayments ?? []);
+
+  readonly paymentsList = new TableList<PendingSubscriptionPaymentItemDto>(
+    this.pendingPayments, [
+      { key: 'tenantName', label: 'platformList.partner', value: row => row.tenantName },
+      { key: 'targetTierName', label: 'platformList.plan', value: row => row.targetTierName },
+      { key: 'amountVnd', label: 'platformList.amount', value: row => row.amountVnd },
+      { key: 'referenceCode', label: 'platformList.ref', value: row => row.referenceCode },
+      { key: 'status', label: 'common.status', value: row => row.status },
+      { key: 'createdAtUtc', label: 'platformList.created', value: row => Date.parse(row.createdAtUtc) }
+    ], row => [row.tenantName, row.targetTierName, row.referenceCode, row.amountVnd].join(' '),
+    { label: 'platformList.plan', value: row => row.targetTierName }
+  );
+  readonly sepayList = new TableList<SepayTransactionSnapshotDto>(
+    computed(() => this.overview()?.sepaySummary.recentTransactions ?? []), [
+      { key: 'confirmationCode', label: 'platformList.code', value: row => row.confirmationCode },
+      { key: 'amountVnd', label: 'platformList.amount', value: row => row.amountVnd },
+      { key: 'maskedReference', label: 'platformList.ref', value: row => row.maskedReference },
+      { key: 'paidAtUtc', label: 'platformList.time', value: row => Date.parse(row.paidAtUtc) }
+    ], row => [row.confirmationCode, row.maskedReference, row.amountVnd].join(' ')
+  );
+  readonly aiList = new TableList<AiUsageLogSnapshotDto>(
+    computed(() => this.overview()?.aiSummary.recentLogs ?? []), [
+      { key: 'feature', label: 'platformList.feature', value: row => row.feature },
+      { key: 'tokens', label: 'platformList.tokens', value: row => row.tokens },
+      { key: 'durationMs', label: 'platformList.latency', value: row => row.durationMs },
+      { key: 'isFallback', label: 'platformList.responseSource', value: row => Number(row.isFallback) }
+    ], row => [row.feature, row.modelUsed, row.isFallback ? this.i18n.pick('Dự phòng Fallback', 'Fallback') : 'Gemini'].join(' '),
+    { label: 'platformList.model', value: row => row.modelUsed }
+  );
 
   constructor() {
     const title = inject(Title);

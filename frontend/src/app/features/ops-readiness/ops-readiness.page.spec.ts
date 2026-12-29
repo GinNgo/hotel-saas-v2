@@ -17,7 +17,7 @@ import '@angular/compiler';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { OpsReadinessPage } from './ops-readiness.page';
 import {
   LokiLogQueryResultDto,
@@ -131,6 +131,34 @@ describe('OpsReadinessPage — Live Health & Grafana Shortcuts', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     TestBed.resetTestingModule();
+  });
+
+  it('blocks saving until settings load and allows retry after a failed request', () => {
+    const pending = new Subject<ObservabilityStackStatusDto>();
+    mockHealthService.getObservabilityStatus.mockReturnValueOnce(pending);
+    fixture.detectChanges();
+    expect(component.checkingHealth()).toBe(false);
+    expect(component.loadingObsSettings()).toBe(true);
+    component.refreshLiveHealth();
+    expect(mockHealthService.getObservabilityStatus).toHaveBeenCalledOnce();
+    component.saveObservabilitySettings();
+    pending.error(new Error('unavailable'));
+    component.saveObservabilitySettings();
+    expect(mockHealthService.updateObservabilitySettings).not.toHaveBeenCalled();
+    expect(component.obsLoadFailed()).toBe(true);
+    component.loadObservabilitySettings();
+    expect(component.obsSettingsLocked()).toBe(false);
+  });
+
+  it('keeps unsaved edits on refresh while updating untouched settings', () => {
+    fixture.detectChanges();
+    component.formMinLogLevel.set('Warning');
+    mockHealthService.getObservabilityStatus.mockReturnValueOnce(of({
+      ...stackStatus, settings: { ...stackStatus.settings, metricsExportEnabled: false }
+    }));
+    component.refreshLiveHealth();
+    expect(component.formMinLogLevel()).toBe('Warning');
+    expect(component.formMetricsEnabled()).toBe(false);
   });
 
   it('probes GET /health/ready on init and renders Live status, DB connected, latency, and Grafana CTAs', () => {
@@ -256,5 +284,38 @@ describe('OpsReadinessPage — Live Health & Grafana Shortcuts', () => {
     expect(el.querySelector('[data-testid="loki-offline-banner"]')?.textContent).toContain(
       'Không thể kết nối tới Grafana Loki.'
     );
+  });
+
+  it('keeps isolation totals independent of the category, search and column order', () => {
+    fixture.detectChanges();
+    const original = component.isolationResults();
+    const first = original[0];
+    component.checks.status.set(first.category);
+    component.checks.search.set(first.title.toUpperCase());
+    expect(component.checks.rows()).toEqual([first]);
+    const header: HTMLElement = fixture.nativeElement.querySelector('tr[appListHeaders] th') ??
+      fixture.nativeElement.querySelector('thead th');
+    header.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(header.getAttribute('aria-sort')).toBe('ascending');
+    expect(component.isolationResults()).toBe(original);
+    component.checks.reset();
+    expect(component.checks.rows()).toEqual(original);
+  });
+
+  it('applies only the newest Loki response and searches the explicitly selected sample logs', () => {
+    fixture.detectChanges();
+    const previous = new Subject<LokiLogQueryResultDto>();
+    mockHealthService.queryLokiLogs.mockReturnValueOnce(previous);
+    component.openObservabilityTab();
+    component.lokiSearchTerm.set('corr-live-1');
+    component.loadLokiLogs();
+    previous.next({ ...lokiLogs, entries: [] });
+    expect(component.lokiResult()?.entries).toEqual(lokiLogs.entries);
+    const first = component.structuredLogs()[0];
+    component.lokiSearchTerm.set(first.correlationId);
+    expect(component.filteredLogs()).toEqual([first]);
+    component.selectedLogLevel.set('Debug');
+    expect(component.filteredLogs()).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { BehaviorSubject, of } from 'rxjs';
+import { BehaviorSubject, Subject, of } from 'rxjs';
 import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlatformUsersPage } from './platform-users.page';
@@ -122,6 +122,45 @@ describe('PlatformUsersPage — SuperAdmin Platform Users & Admin Management', (
   let alertErrorSpy: ReturnType<typeof vi.fn>;
   let alertConfirmSpy: ReturnType<typeof vi.fn>;
 
+  it('hides outdated rows after a failed filter and retries the same request', () => {
+    fixture.detectChanges();
+    const failed = new Subject<PlatformUsersResponseDto>();
+    getPlatformUsersSpy.mockReturnValueOnce(failed);
+    component.onStatusFilterChange('LOCKED');
+    failed.error(new Error('offline'));
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('table')).toBeNull();
+    const retry = root.querySelector<HTMLButtonElement>('[role="alert"] button');
+    expect(retry).toBeTruthy();
+    retry!.click();
+    fixture.detectChanges();
+    expect(getPlatformUsersSpy).toHaveBeenLastCalledWith(expect.objectContaining({ isActive: false, page: 1 }));
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(root.querySelector('table')).toBeTruthy();
+  });
+
+  it('keeps the latest filter results and loading state when an earlier page responds late', () => {
+    const oldPage = new Subject<PlatformUsersResponseDto>();
+    const filtered = new Subject<PlatformUsersResponseDto>();
+    getPlatformUsersSpy.mockReturnValueOnce(oldPage).mockReturnValueOnce(filtered);
+
+    component.onPageChange(2);
+    component.onStatusFilterChange('LOCKED');
+    expect(oldPage.observed).toBe(false);
+    oldPage.next(sampleResponse);
+    expect(component.isLoading()).toBe(true);
+
+    const summary = { ...sampleResponse.summary, lockedCount: 1 };
+    filtered.next({ ...sampleResponse, summary, items: [sampleUsers[2]], totalCount: 1 });
+    oldPage.next(sampleResponse);
+    expect(component.page()).toBe(1);
+    expect(component.users()).toEqual([sampleUsers[2]]);
+    expect(component.summary()).toEqual(summary);
+    expect(component.totalCount()).toBe(1);
+    expect(component.isLoading()).toBe(false);
+  });
+
   beforeEach(async () => {
     getPlatformUsersSpy = vi.fn(() => of(sampleResponse));
     createPlatformAdminSpy = vi.fn(() =>
@@ -211,7 +250,7 @@ describe('PlatformUsersPage — SuperAdmin Platform Users & Admin Management', (
         role: 'TenantStaff',
         isActive: null,
         page: 1,
-        pageSize: 50
+        pageSize: 10
       })
     );
 
@@ -225,6 +264,54 @@ describe('PlatformUsersPage — SuperAdmin Platform Users & Admin Management', (
         page: 1
       })
     );
+  });
+
+  it('orders the full filtered list from the header and mobile controls, resetting page on sort', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const byName = () => root.querySelector<HTMLButtonElement>('th [data-sort="fullName"]')!;
+    expect(root.querySelectorAll('th [data-sort]')).toHaveLength(6);
+    component.roleFilter.set('TenantStaff');
+    component.statusFilter.set('ACTIVE');
+    component.searchKeyword.set('  hanoi ');
+    component.page.set(4);
+    byName().click();
+    fixture.detectChanges();
+    expect(getPlatformUsersSpy).toHaveBeenLastCalledWith(expect.objectContaining({
+      sortBy: 'fullName', sortDirection: 'asc', search: 'hanoi', role: 'TenantStaff', isActive: true, page: 1
+    }));
+    expect(byName().closest('th')?.getAttribute('aria-sort')).toBe('ascending');
+    byName().click();
+    fixture.detectChanges();
+    expect(byName().closest('th')?.getAttribute('aria-sort')).toBe('descending');
+    component.onPageChange(2);
+    expect(getPlatformUsersSpy).toHaveBeenLastCalledWith(expect.objectContaining({
+      sortBy: 'fullName', sortDirection: 'desc', page: 2
+    }));
+    const select = root.querySelector<HTMLSelectElement>('#platform-user-sort')!;
+    select.value = 'email';
+    select.dispatchEvent(new Event('change'));
+    expect(getPlatformUsersSpy).toHaveBeenLastCalledWith(expect.objectContaining({
+      sortBy: 'email', sortDirection: 'asc', page: 1
+    }));
+  });
+
+  it('debounces changes and avoids a duplicate request after manually applying a search', () => {
+    vi.useFakeTimers();
+    try {
+      getPlatformUsersSpy.mockClear();
+      component.onSearchChange('tre');
+      component.onSearchChange('tran');
+      vi.advanceTimersByTime(300);
+      expect(getPlatformUsersSpy).toHaveBeenCalledTimes(1);
+      expect(getPlatformUsersSpy).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'tran', page: 1 }));
+      component.onSearchChange('tran minh');
+      component.applyFilters();
+      vi.advanceTimersByTime(350);
+      expect(getPlatformUsersSpy).toHaveBeenCalledTimes(2);
+      expect(getPlatformUsersSpy).toHaveBeenLastCalledWith(expect.objectContaining({ search: 'tran minh' }));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('3. opens modal, validates form fields, and calls createPlatformAdmin on valid submit', () => {
@@ -298,12 +385,14 @@ describe('PlatformUsersPage — SuperAdmin Platform Users & Admin Management', (
     expect(updatePlatformUserRoleSpy).not.toHaveBeenCalled();
   });
 
-  it('5. renders responsive md:hidden mobile cards with >=44px action targets and self-action protection', async () => {
+  it('5. renders account cards below xl with >=44px action targets and self-action protection', async () => {
     const mobileList = fixture.nativeElement.querySelector(
       '[data-testid="platform-users-mobile-cards"]'
     ) as HTMLElement | null;
     expect(mobileList).not.toBeNull();
-    expect(mobileList?.className).toContain('md:hidden');
+    expect(mobileList?.className).toContain('xl:hidden');
+    expect(mobileList?.className).toContain('md:grid-cols-2');
+    expect(fixture.nativeElement.querySelector('table')?.parentElement?.classList.contains('xl:block')).toBe(true);
 
     const cards = mobileList?.querySelectorAll('article') ?? [];
     expect(cards.length).toBe(3);

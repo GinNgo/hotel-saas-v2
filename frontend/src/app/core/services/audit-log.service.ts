@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { ListQueryService } from './list-query.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
@@ -21,7 +22,7 @@ export class AuditLogService {
    * Tra cứu danh sách nhật ký kiểm toán với bộ lọc và phân trang server-side.
    */
   getAuditLogs(params: AuditLogFilterParams): Observable<ApiResponse<PagedResult<AuditLogListItem>>> {
-    let httpParams = new HttpParams();
+    let httpParams = ListQueryService.queryParams(params);
 
     if (params.tenantId?.trim()) {
       httpParams = httpParams.set('tenantId', params.tenantId.trim());
@@ -41,20 +42,14 @@ export class AuditLogService {
     if (params.entityId) {
       httpParams = httpParams.set('entityId', params.entityId);
     }
-    if (params.search?.trim()) {
-      httpParams = httpParams.set('search', params.search.trim());
-    }
     if (params.fromUtc) {
       httpParams = httpParams.set('fromUtc', params.fromUtc);
     }
     if (params.toUtc) {
       httpParams = httpParams.set('toUtc', params.toUtc);
     }
-    if (params.page !== undefined && params.page !== null) {
-      httpParams = httpParams.set('page', params.page.toString());
-    }
-    if (params.pageSize !== undefined && params.pageSize !== null) {
-      httpParams = httpParams.set('pageSize', params.pageSize.toString());
+    if (!params.sortBy && params.sortDirection) {
+      httpParams = httpParams.set('sortDirection', params.sortDirection);
     }
 
     return this.http.get<ApiResponse<PagedResult<AuditLogListItem>>>(this.getEndpointUrl(), { params: httpParams });

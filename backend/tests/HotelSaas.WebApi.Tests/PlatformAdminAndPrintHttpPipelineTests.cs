@@ -503,6 +503,24 @@ public sealed class PlatformAdminAndPrintHttpPipelineTests
             Assert.NotNull(contracts);
             Assert.True(contracts.Count >= 1);
 
+            foreach (var sortBy in new[] { "contractValue", "tenantName", "contractNumber", "status" })
+            {
+                var preview = await client.GetFromJsonAsync<System.Text.Json.JsonElement[]>(
+                    $"/api/admin/contracts/preview?sortBy={sortBy}&sortDirection=asc");
+                Assert.NotNull(preview);
+                Assert.Equal(Math.Min(6, contracts.Count), preview.Length);
+                Assert.All(preview, item =>
+                {
+                    Assert.Equal(System.Text.Json.JsonValueKind.String, item.GetProperty("status").ValueKind);
+                    Assert.False(item.TryGetProperty("representativeEmail", out _));
+                });
+                if (sortBy == "contractValue")
+                {
+                    Assert.Equal(contracts.OrderBy(c => c.ContractValue).Take(6).Select(c => c.ContractValue),
+                        preview.Select(c => c.GetProperty("contractValue").GetDecimal()));
+                }
+            }
+
             // 2. POST /api/admin/contracts -> Create a new contract
             var createContractReq = new CreateContractRequest
             {
@@ -601,6 +619,8 @@ public sealed class PlatformAdminAndPrintHttpPipelineTests
             Assert.Equal(HttpStatusCode.OK, ownerPrintContractRes.StatusCode);
 
             // 9. Wave 8: GET /api/platform/audit-logs as Tenant Owner -> 403 Forbidden; as SuperAdmin -> 200 OK
+            var ownerPreview = await client.GetAsync("/api/admin/contracts/preview");
+            Assert.Equal(HttpStatusCode.Forbidden, ownerPreview.StatusCode);
             var ownerPlatformAuditRes = await client.GetAsync("/api/platform/audit-logs?page=1&pageSize=10");
             Assert.Equal(HttpStatusCode.Forbidden, ownerPlatformAuditRes.StatusCode);
 
