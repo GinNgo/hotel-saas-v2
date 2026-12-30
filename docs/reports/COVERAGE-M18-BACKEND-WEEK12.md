@@ -41,6 +41,8 @@ dotnet test backend/HotelSaas.slnx --no-build --configuration Release -m:1 `
 python scripts/coverage/m18.py --details <clean-dir>
 ```
 
+> **Lưu ý cấu hình:** Thay `<LOCAL_TEST_DB_PASSWORD>` bằng giá trị lấy từ cấu hình test local hoặc biến môi trường hệ thống (`TEST_DB_CONNECTION` / `HOTEL_SAAS_TEST_CONNECTION_STRING`); tuyệt đối không ghi mật khẩu thật vào mã nguồn hay tài liệu quản lý bởi Git.
+
 ---
 
 ## 3. So sánh số lượng kiểm thử Backend (CI Baseline vs Local Baseline vs Local After)
