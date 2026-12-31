@@ -1,0 +1,39 @@
+  █ THRESHOLDS
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+    public_provinces_duration_ms
+    ✓ 'p(95)<200' p(95)=67.91ms
+    ✓ 'p(99)<400' p(99)=187ms
+    public_search_duration_ms
+    ✓ 'p(95)<800' p(95)=270.84ms
+    ✓ 'p(99)<1500' p(99)=394.56ms
+  █ TOTAL RESULTS
+    checks_total.......: 300     9.304301/s
+    checks_succeeded...: 100.00% 300 out of 300
+    checks_failed......: 0.00%   0 out of 300
+    ✓ provinces status is 200
+    ✓ provinces returns 34 entries
+    ✓ search status is 200
+    ✓ search returns a property list
+    ✓ search respects pageSize
+    ✓ search exposes X-Total-Count
+    CUSTOM
+    public_provinces_duration_ms...: avg=47.23ms  min=26.51ms med=40.28ms max=298.59ms p(90)=67.88ms  p(95)=67.91ms
+    public_search_duration_ms......: avg=103.75ms min=46.66ms med=73.77ms max=438.48ms p(90)=179.47ms p(95)=270.84ms
+    public_search_rate_limited.....: 0.00%  0 out of 50
+    public_search_result_count.....: avg=0.76     min=0       med=1       max=4        p(90)=2        p(95)=2
+    HTTP
+    http_req_duration..............: avg=75.27ms  min=26.51ms med=53.82ms max=438.48ms p(90)=133.92ms p(95)=205.18ms
+      { expected_response:true }...: avg=75.27ms  min=26.51ms med=53.82ms max=438.48ms p(90)=133.92ms p(95)=205.18ms
+    http_req_failed................: 0.00%  0 out of 101
+    http_reqs......................: 101    3.132448/s
+    EXECUTION
+    iteration_duration.............: avg=3.16s    min=3.09s   med=3.11s   max=3.51s    p(90)=3.31s    p(95)=3.37s
+    iterations.....................: 50     1.550717/s
+    vus............................: 4      min=4        max=5
+    vus_max........................: 5      min=5        max=5
+    NETWORK
+    data_received..................: 244 kB 7.6 kB/s
+    data_sent......................: 22 kB  675 B/s

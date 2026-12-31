@@ -427,6 +427,7 @@ describe('Admin sidebar permission boundaries', () => {
 
     const visibleLabel = Array.from(link.querySelectorAll('span'), span => span.textContent.trim()).join(' ');
     expect(visibleLabel).toContain('4-Tier');
+    expect(link.textContent.trim()).toBe(visibleLabel);
     expect(link.getAttribute('aria-label')).toContain(visibleLabel);
   });
 
