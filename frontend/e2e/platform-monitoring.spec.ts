@@ -40,6 +40,15 @@ test('01 SuperAdmin /platform-monitoring UI & API smoke with zero 5xx or uncaugh
   await expect(h1).toHaveCount(1);
   await expect(h1).toBeVisible();
 
+  // WCAG 2.5.3: include both the translated label and the visible badge.
+  const monitoringLink = page.getByTestId('sidebar-platform-monitoring-link');
+  await expect(monitoringLink).toBeVisible();
+  const labels = monitoringLink.locator('span');
+  await expect(labels).toHaveText([/\S+/, '4-Tier']);
+  const visibleName = (await labels.allInnerTexts()).map(text => text.trim()).join(' ');
+  await expect(monitoringLink).toHaveText(visibleName);
+  await expect(monitoringLink).toHaveAccessibleName(visibleName);
+
   // Open on-demand details before checking the five service rows.
   const healthToggle = page.getByTestId('mon-health-toggle');
   await expect(healthToggle).toHaveAttribute('aria-expanded', 'false');

@@ -436,7 +436,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     <i class="pi w-4 shrink-0 text-center text-base" [ngClass]="link.icon" aria-hidden="true"></i>
                     <span>{{ link.label | t }}</span>
                     @if (link.path === '/platform-monitoring') {
-                      <span class="ml-auto shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-200">4-Tier</span>
+                      <span class="ml-auto shrink-0 rounded-md bg-indigo-50 px-1.5 py-0.5 text-xs font-semibold text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-200">{{ ' 4-Tier' }}</span>
                     }
                   </a>
                 }

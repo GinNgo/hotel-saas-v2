@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tuần 12 · Nguyễn Khôi Nguyên · Đề tài 578</title>
+<style>
+*{box-sizing:border-box}
+html{scroll-snap-type:y mandatory;background:#092737;color:#f4fafb;font:clamp(17px,2vw,44px)/1.45 system-ui}
+body{margin:0}
+section{min-height:100svh;scroll-snap-align:start;display:flex;flex-direction:column;justify-content:center;padding:4vw 10vw;gap:1em}
+section:nth-child(2){background:#123c49}
+h1,h2,p{margin:0}
+h1,h2{font-size:2em;line-height:1.15;max-width:22em}
+small,strong{color:#82f1cd}
+small{letter-spacing:.07em}
+strong{font-size:1.5em}
+p{max-width:40em}
+meter{width:100%;height:1em;accent-color:#82f1cd}
+@page{size:16in 9in;margin:0}
+@media print{section{break-after:page;height:9in;min-height:0;print-color-adjust:exact}}
+</style>
+<section>
+<small>01 / 03　·　ĐỀ TÀI 578　·　NGUYỄN KHÔI NGUYÊN</small>
+<h1>Tìm phòng đạt cả hai ngưỡng thời gian phản hồi</h1>
+<p>Linux · k6 · Staging · 5 người dùng ảo · 30 giây · 01/01/2027</p>
+<div><strong>270,84 ms</strong>　p95 / ngưỡng 800 ms
+<meter aria-label="p95 theo ngưỡng" value="270.84" max="800"></meter></div>
+<div><strong>394,56 ms</strong>　p99 / ngưỡng 1.500 ms
+<meter aria-label="p99 theo ngưỡng" value="394.56" max="1500"></meter></div>
+<p>50 lượt tìm phòng, 0 lượt bị giới hạn. Đợt 17/12 dùng 100 người dùng ảo nên chưa thể kết luận tốc độ đã cải thiện.</p>
+</section>
+<section>
+<small>02 / 03　·　WCAG 2.5.3</small>
+<h2>Liên kết giám sát cần đọc đủ nhãn “4-Tier”</h2>
+<p>Tuần 11, tên truy cập thiếu huy hiệu hiển thị bên cạnh nhãn. Bản sửa ghép cả hai phần theo ngôn ngữ giao diện.</p>
+<p><strong>16/16</strong> ca kiểm thử bố cục quản trị đạt trên máy cục bộ.</p>
+<p>Staging còn 1 lỗi trên desktop, 0 trên mobile. Thêm dấu cách trước “4-Tier” trong DOM đã loại bỏ cảnh báo khi thử nghiệm. Cần quét lại sau triển khai.</p>
+</section>
+<section>
+<small>03 / 03　·　SUS VÀ KPI-01　·　CHỜ DỮ LIỆU NGƯỜI DÙNG</small>
+<h2>Khách mất bao lâu để giữ phòng?</h2>
+<p><strong>≤ 180 giây</strong> từ lúc bắt đầu nhập điều kiện tìm kiếm đến khi có mã giữ chỗ ở trạng thái PendingPayment.</p>
+<p>Đo ít nhất 10 lượt. Tách riêng lượt quá hạn và lượt chưa hoàn thành.</p>
+<p>Khảo sát SUS sau trải nghiệm với ít nhất 10 người toàn nhóm. Nguyên phụ trách ít nhất 5 khách hoặc quản lý, đối chiếu mã ẩn danh với Tân để tránh tính trùng.</p>
+</section>
+</html>
