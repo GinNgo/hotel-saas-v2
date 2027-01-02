@@ -1,5 +1,8 @@
 # Tuần 12 · Nguyễn Khôi Nguyên · 24TX810011
 
+> **Cập nhật 02/01/2027:** [Kết quả trên bản tích hợp, danh sách kiểm tra và phiếu KPI-01/SUS](uat/W12-NGUYEN-0201.md). k6 Linux cục bộ: p95 427,04 ms, p99 434,99 ms ở 5 người dùng ảo. Axe Monitoring: 8 cấu hình không báo vi phạm. Chưa có số liệu người thật. Các kết quả Staging bên dưới giữ nguyên theo ngày đo.
+
+
 Đề tài 578 · Ngày 01/01/2027 · [Phân công mục 5.2](BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md#52-nguyễn-khôi-nguyên) · [Slide trình bày](SLIDE-TUAN-12-NGUYEN.html)
 
 ## Tìm phòng công khai trên Staging

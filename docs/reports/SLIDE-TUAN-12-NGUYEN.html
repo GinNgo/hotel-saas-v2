@@ -21,24 +21,25 @@ meter{width:100%;height:1em;accent-color:#82f1cd}
 </style>
 <section>
 <small>01 / 03　·　ĐỀ TÀI 578　·　NGUYỄN KHÔI NGUYÊN</small>
-<h1>Tìm phòng đạt cả hai ngưỡng thời gian phản hồi</h1>
+<h1>Tìm phòng đạt ngưỡng ở tải nhẹ</h1>
 <p>Linux · k6 · Staging · 5 người dùng ảo · 30 giây · 01/01/2027</p>
 <div><strong>270,84 ms</strong>　p95 / ngưỡng 800 ms
 <meter aria-label="p95 theo ngưỡng" value="270.84" max="800"></meter></div>
 <div><strong>394,56 ms</strong>　p99 / ngưỡng 1.500 ms
 <meter aria-label="p99 theo ngưỡng" value="394.56" max="1500"></meter></div>
-<p>50 lượt tìm phòng, 0 lượt bị giới hạn. Đợt 17/12 dùng 100 người dùng ảo nên chưa thể kết luận tốc độ đã cải thiện.</p>
+<p>50 lượt tìm, không bị giới hạn. Ngày 02/01 trên máy cục bộ: 5 người dùng ảo, p95 427,04 ms, p99 434,99 ms. Chưa kết luận cho tải 100 người.</p>
 </section>
 <section>
 <small>02 / 03　·　WCAG 2.5.3</small>
-<h2>Liên kết giám sát cần đọc đủ nhãn “4-Tier”</h2>
+<h2>Kiểm tra lại nhãn “4-Tier” trên trang giám sát</h2>
 <p>Tuần 11, tên truy cập thiếu huy hiệu hiển thị bên cạnh nhãn. Bản sửa ghép cả hai phần theo ngôn ngữ giao diện.</p>
-<p><strong>16/16</strong> ca kiểm thử bố cục quản trị đạt trên máy cục bộ.</p>
-<p>Staging còn 1 lỗi trên desktop, 0 trên mobile. Thêm dấu cách trước “4-Tier” trong DOM đã loại bỏ cảnh báo khi thử nghiệm. Cần quét lại sau triển khai.</p>
+<p><strong>8/8 cấu hình</strong> không có vi phạm axe trên máy cục bộ ngày 02/01: Việt/Anh, sáng/tối, desktop/mobile.</p>
+<p>Staging ngày 01/01: 1 lỗi desktop, 0 mobile. Cần quét lại sau triển khai và kiểm tra bằng bàn phím.</p>
 </section>
 <section>
 <small>03 / 03　·　SUS VÀ KPI-01　·　CHỜ DỮ LIỆU NGƯỜI DÙNG</small>
 <h2>Khách mất bao lâu để giữ phòng?</h2>
+<p>Chưa có số đo từ người dùng thật. Các con số dưới đây là mục tiêu.</p>
 <p><strong>≤ 180 giây</strong> từ lúc bắt đầu nhập điều kiện tìm kiếm đến khi có mã giữ chỗ ở trạng thái PendingPayment.</p>
 <p>Đo ít nhất 10 lượt. Tách riêng lượt quá hạn và lượt chưa hoàn thành.</p>
 <p>Khảo sát SUS sau trải nghiệm với ít nhất 10 người toàn nhóm. Nguyên phụ trách ít nhất 5 khách hoặc quản lý, đối chiếu mã ẩn danh với Tân để tránh tính trùng.</p>

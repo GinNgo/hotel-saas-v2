@@ -1,0 +1,160 @@
+{
+  "date": "2027-01-02",
+  "source": "4a75cb92000eccd6367c46f36ee411a660aa58b7",
+  "environment": "isolated local PostgreSQL; seeded fixtures; not VPS",
+  "monitoring": {
+    "path": "/platform-monitoring",
+    "account": "SuperAdmin",
+    "runner": "Chromium / axe-core 4.14.1",
+    "tags": [
+      "wcag2a",
+      "wcag2aa",
+      "wcag21a",
+      "wcag21aa",
+      "wcag22aa"
+    ],
+    "manual": "Count of automated checks needing manual review, not a manual test result.",
+    "samples": [
+      {
+        "width": 1440,
+        "height": 980,
+        "theme": "light",
+        "lang": "vi",
+        "overflow": 0,
+        "link": "Truy vết 4 tầng 4-Tier",
+        "passes": 32,
+        "violations": [],
+        "manual": 0
+      },
+      {
+        "width": 1440,
+        "height": 980,
+        "theme": "dark",
+        "lang": "vi",
+        "overflow": 0,
+        "link": "Truy vết 4 tầng 4-Tier",
+        "passes": 32,
+        "violations": [],
+        "manual": 0
+      },
+      {
+        "width": 375,
+        "height": 812,
+        "theme": "light",
+        "lang": "vi",
+        "overflow": 0,
+        "link": "Truy vết 4 tầng 4-Tier",
+        "passes": 31,
+        "violations": [],
+        "manual": 0
+      },
+      {
+        "width": 375,
+        "height": 812,
+        "theme": "dark",
+        "lang": "vi",
+        "overflow": 0,
+        "link": "Truy vết 4 tầng 4-Tier",
+        "passes": 31,
+        "violations": [],
+        "manual": 0
+      },
+      {
+        "width": 1440,
+        "height": 980,
+        "theme": "light",
+        "lang": "en",
+        "overflow": 0,
+        "link": "4-tier tracing 4-Tier",
+        "passes": 32,
+        "violations": [],
+        "manual": 0
+      },
+      {
+        "width": 1440,
+        "height": 980,
+        "theme": "dark",
+        "lang": "en",
+        "overflow": 0,
+        "link": "4-tier tracing 4-Tier",
+        "passes": 32,
+        "violations": [],
+        "manual": 0
+      },
+      {
+        "width": 375,
+        "height": 812,
+        "theme": "light",
+        "lang": "en",
+        "overflow": 0,
+        "link": "4-tier tracing 4-Tier",
+        "passes": 31,
+        "violations": [],
+        "manual": 0
+      },
+      {
+        "width": 375,
+        "height": 812,
+        "theme": "dark",
+        "lang": "en",
+        "overflow": 0,
+        "link": "4-tier tracing 4-Tier",
+        "passes": 31,
+        "violations": [],
+        "manual": 0
+      }
+    ]
+  },
+  "owner_recheck": [
+    {
+      "route": "housekeeping",
+      "actual": "/housekeeping",
+      "valid": true,
+      "errors": 0,
+      "audit": {
+        "passes": 30,
+        "incomplete": 0,
+        "violations": []
+      }
+    },
+    {
+      "route": "subscriptions",
+      "actual": "/subscriptions",
+      "valid": true,
+      "errors": 0,
+      "audit": {
+        "passes": 30,
+        "incomplete": 0,
+        "violations": []
+      }
+    }
+  ],
+  "public_search": {
+    "runner": "grafana/k6:1.5.0 linux",
+    "tier": "smoke",
+    "duration_s": 30,
+    "vus": 5,
+    "ai_smart_search": false,
+    "nonempty_results_required": false,
+    "summary": [
+      "checks_total.......: 300     9.261292/s",
+      "checks_succeeded...: 100.00% 300 out of 300",
+      "checks_failed......: 0.00%   0 out of 300",
+      "public_provinces_duration_ms...: avg=4.04ms   min=2.33ms  med=3.24ms   max=11.73ms  p(90)=7.01ms   p(95)=8.94ms   p(99)=10.45ms",
+      "public_search_duration_ms......: avg=224.38ms min=78.54ms med=210.85ms max=436.63ms p(90)=330.36ms p(95)=427.04ms p(99)=434.99ms",
+      "public_search_rate_limited.....: 0.00%  0 out of 50",
+      "public_search_result_count.....: avg=0.92     min=0       med=0        max=6        p(90)=2        p(95)=2.55     p(99)=4.53",
+      "http_req_failed................: 0.00%  0 out of 101",
+      "http_reqs......................: 101    3.117968/s",
+      "iterations.....................: 50     1.543549/s",
+      "vus............................: 5      min=5        max=5"
+    ]
+  },
+  "tests": {
+    "angular": 1817,
+    "backend_selected": {
+      "application": 90,
+      "webapi": 4
+    }
+  }
+}
