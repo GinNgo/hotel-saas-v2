@@ -18,7 +18,7 @@ namespace HotelSaas.WebApi.Controllers;
 
 /// <summary>
 /// Quản lý Hợp đồng Cung cấp Dịch vụ Phần mềm SaaS giữa Nền tảng và các Khách sạn / Doanh nghiệp Đối tác.
-/// Hỗ trợ tạo hợp đồng, phê duyệt, ký kết điện tử và theo dõi trạng thái hiệu lực.
+/// Hỗ trợ tạo bản nháp và ghi nhận hiệu lực hợp đồng ở cấp đối tác.
 /// </summary>
 [Authorize(Roles = "SuperAdmin")]
 [ApiController]
@@ -187,6 +187,7 @@ public sealed class AdminContractsController : ControllerBase
     {
         Id = dto.Id,
         TenantId = dto.TenantId,
+        TenantCode = dto.TenantCode,
         TenantName = dto.TenantName,
         ContractNumber = dto.ContractNumber,
         PlanCode = dto.PlanCode,
@@ -239,6 +240,7 @@ public sealed class TenantContractSummaryDto
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    public string TenantCode { get; set; } = string.Empty;
     public string TenantName { get; set; } = string.Empty;
     public string ContractNumber { get; set; } = string.Empty;
     public string PlanCode { get; set; } = string.Empty;
@@ -290,8 +292,8 @@ public sealed class CreateContractRequest
 {
     public Guid TenantId { get; set; }
     public string? ContractNumber { get; set; }
-    public string PlanCode { get; set; } = "PRO";
-    public string PlanName { get; set; } = "Gói Chuyên Nghiệp (Pro)";
+    public string PlanCode { get; set; } = string.Empty;
+    public string PlanName { get; set; } = string.Empty;
     public string ContractType { get; set; } = "Standard";
     public string RepresentativeName { get; set; } = string.Empty;
     public string RepresentativeEmail { get; set; } = string.Empty;

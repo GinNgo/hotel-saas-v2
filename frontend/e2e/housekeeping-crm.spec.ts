@@ -27,7 +27,7 @@ test('11 housekeeping realtime updates across two browser sessions without reloa
 
     await login(receptionistPage, 'RECEPTIONIST');
     await receptionistPage.goto('/reservations');
-    await receptionistPage.getByPlaceholder('Mã đơn, tên khách, SĐT, số phòng...').fill(reservationCode);
+    await receptionistPage.locator('#reservationSearchInput').fill(reservationCode);
     const resRow = receptionistPage.locator('tr', { hasText: reservationCode }).first();
     await expect(resRow).toBeVisible();
 

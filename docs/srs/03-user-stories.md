@@ -49,7 +49,7 @@
 > **As a** Tenant Owner, **I want to** tạo và cấu hình chi nhánh (giờ nhận/trả chuẩn 12:00, đệm dọn phòng `>= 30 phút`, tài khoản ngân hàng VietQR và khóa `SepayApiKey`), **so that** mỗi chi nhánh vận hành và đối soát doanh thu độc lập trong cùng chuỗi.
 
 **Acceptance Criteria:**
-- **Given** gói thuê bao của doanh nghiệp còn hạn ngạch chi nhánh, **When** Owner tạo mới chi nhánh với địa chỉ thuộc 34 tỉnh/thành và `10.060` xã/phường 2 cấp, **Then** chi nhánh được khởi tạo với `CheckInTime = 12:00`, `CheckOutTime = 12:00` và `BufferMinutes = 30`.
+- **Given** gói thuê bao của doanh nghiệp còn hạn ngạch chi nhánh, **When** Owner tạo mới chi nhánh với địa chỉ trong danh mục hai cấp gồm 34 tỉnh/thành và 3.321 đơn vị cấp xã, **Then** chi nhánh được khởi tạo với `CheckInTime = 12:00`, `CheckOutTime = 12:00` và `BufferMinutes = 30`.
 - **Given** Owner nhập `BufferMinutes < 30`, **When** lưu cấu hình chính sách chi nhánh, **Then** hệ thống từ chối lưu theo quy tắc `BR-TURN01`.
 - **Given** Owner cấu hình tài khoản ngân hàng, mã số thuế và `SepayApiKey` trên `PrintTemplateConfig` của chi nhánh, **When** khách đặt phòng chi nhánh đó, **Then** mã VietQR và hóa đơn PDF hiển thị đúng thông tin thụ hưởng của chi nhánh.
 - **Priority:** `P0` | **Estimate:** `5 SP`

@@ -21,6 +21,23 @@ import {
 
 export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
 
+const actionBits: Record<CrudColumnKey, number> = {
+  canRead: 1, canCreate: 2, canUpdate: 4, canDelete: 8
+};
+
+// The editor requires Read for every write. Bulk actions must obey the same catalog constraints.
+function supportedCrud(row: PermissionMatrixRow): number {
+  const mask = row.supportedActionMask ?? 15;
+  return (mask & 1) === 1 ? mask & 15 : 0;
+}
+
+function applySupportedPreset(row: PermissionMatrixRow, preset: number): PermissionMatrixRow {
+  const mask = preset & supportedCrud(row);
+  if (preset !== 15) return applyScoreMaskToRow(row, mask);
+  // CRUD presets do not grant or revoke separate approval and export actions.
+  return { ...applyScoreMaskToRow(row, mask), canApprove: row.canApprove, canExport: row.canExport };
+}
+
 @Component({
   selector: 'app-permissions-matrix',
   standalone: true,
@@ -276,7 +293,7 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
               @for (row of filteredRows(); track row.functionId) {
                 <tr
                   class="transition-colors"
-                  [ngClass]="getRowScore(row) === 15 ? 'bg-indigo-50/20 hover:bg-indigo-50/40' : 'hover:bg-slate-50/80'"
+                  [ngClass]="allSupportedChecked(row) ? 'bg-indigo-50/20 hover:bg-indigo-50/40' : 'hover:bg-slate-50/80'"
                 >
                   <!-- 1. Tên tính năng Tiếng Việt & Mô tả -->
                   <td class="px-4 py-3">
@@ -293,7 +310,7 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
                         </p>
                         @if (row.code === "PROPERTIES") {
                           <label class="mt-1 flex min-h-11 items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-100">
-                            <input type="checkbox" class="size-4 accent-indigo-600" [disabled]="readonly()" [checked]="!!row.canApprove"
+                            <input type="checkbox" class="size-4 accent-indigo-600" [disabled]="readonly() || !canPublish(row)" [checked]="!!row.canApprove"
                               (change)="togglePublication(row)" />
                             Gửi duyệt, mở và tạm ngừng bán
                           </label>
@@ -306,7 +323,7 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
                   <td class="px-2.5 py-3 text-center whitespace-nowrap">
                     <button
                       type="button"
-                      [disabled]="readonly()"
+                      [disabled]="readonly() || !supports(row, 'canRead')"
                       (click)="toggleCell(row, 'canRead')"
                       [attr.aria-label]="getDisplayName(row) + ' - Quyền Xem'"
                       [attr.aria-pressed]="row.canRead"
@@ -331,7 +348,7 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
                   <td class="px-2.5 py-3 text-center whitespace-nowrap">
                     <button
                       type="button"
-                      [disabled]="readonly()"
+                      [disabled]="readonly() || !supports(row, 'canCreate')"
                       (click)="toggleCell(row, 'canCreate')"
                       [attr.aria-label]="getDisplayName(row) + ' - Quyền Thêm'"
                       [attr.aria-pressed]="row.canCreate"
@@ -356,7 +373,7 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
                   <td class="px-2.5 py-3 text-center whitespace-nowrap">
                     <button
                       type="button"
-                      [disabled]="readonly()"
+                      [disabled]="readonly() || !supports(row, 'canUpdate')"
                       (click)="toggleCell(row, 'canUpdate')"
                       [attr.aria-label]="getDisplayName(row) + ' - Quyền Sửa'"
                       [attr.aria-pressed]="row.canUpdate"
@@ -381,7 +398,7 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
                   <td class="px-2.5 py-3 text-center whitespace-nowrap">
                     <button
                       type="button"
-                      [disabled]="readonly()"
+                      [disabled]="readonly() || !supports(row, 'canDelete')"
                       (click)="toggleCell(row, 'canDelete')"
                       [attr.aria-label]="getDisplayName(row) + ' - Quyền Xóa'"
                       [attr.aria-pressed]="row.canDelete"
@@ -415,8 +432,8 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
                       <div class="w-16 h-1.5 rounded-full bg-slate-100 overflow-hidden">
                         <div
                           class="h-full rounded-full transition-all duration-200"
-                          [style.width.%]="(getRowCountChecked(row) / 4) * 100"
-                          [ngClass]="getRowScore(row) === 15 ? 'bg-emerald-500' : getRowScore(row) >= 7 ? 'bg-indigo-500' : getRowScore(row) > 0 ? 'bg-amber-500' : 'bg-transparent'"
+                          [style.width.%]="(getRowCountChecked(row) / (supportedCount(row) || 1)) * 100"
+                          [ngClass]="allSupportedChecked(row) ? 'bg-emerald-500' : getRowScore(row) >= 7 ? 'bg-indigo-500' : getRowScore(row) > 0 ? 'bg-amber-500' : 'bg-transparent'"
                         ></div>
                       </div>
                     </div>
@@ -426,11 +443,11 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
                   <td class="px-3.5 py-3 text-center whitespace-nowrap">
                     <button
                       type="button"
-                      [disabled]="readonly()"
+                      [disabled]="readonly() || !supports(row, 'canRead')"
                       (click)="toggleRow(row)"
                       [attr.aria-label]="'Ô tick chung cả dòng ' + getDisplayName(row)"
                       class="min-h-11 group inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border transition-all duration-150 cursor-pointer disabled:cursor-default select-none whitespace-nowrap"
-                      [ngClass]="getRowScore(row) === 15
+                      [ngClass]="allSupportedChecked(row)
                         ? 'bg-indigo-600 border-indigo-600 text-white shadow-xs shadow-indigo-500/20'
                         : getRowScore(row) > 0
                           ? 'bg-indigo-50 border-indigo-300 text-indigo-800 hover:bg-indigo-100'
@@ -439,13 +456,13 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
                     >
                       <span
                         class="w-4 h-4 rounded-md border flex items-center justify-center transition-all duration-150 shrink-0"
-                        [ngClass]="getRowScore(row) === 15
+                        [ngClass]="allSupportedChecked(row)
                           ? 'bg-white/20 border-white/60 text-white'
                           : getRowScore(row) > 0
                             ? 'bg-indigo-600 border-indigo-600 text-white'
                             : 'bg-white border-slate-300 group-hover:border-indigo-400 text-transparent'"
                       >
-                        @if (getRowScore(row) === 15) {
+                        @if (allSupportedChecked(row)) {
                           <i class="pi pi-check text-[9px] font-extrabold"></i>
                         } @else if (getRowScore(row) > 0) {
                           <i class="pi pi-minus text-[9px] font-extrabold"></i>
@@ -454,7 +471,7 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
                         }
                       </span>
                       <span class="text-[10px] font-bold whitespace-nowrap">
-                        {{ getRowScore(row) === 15 ? 'Đã chọn đủ' : getRowScore(row) > 0 ? 'Một phần' : 'Chọn dòng' }}
+                        {{ allSupportedChecked(row) ? 'Đã chọn đủ' : getRowScore(row) > 0 ? 'Một phần' : 'Chọn dòng' }}
                       </span>
                     </button>
                   </td>
@@ -516,10 +533,9 @@ export class PermissionsMatrixComponent {
   readonly globalMasterState = computed<'all' | 'partial' | 'none'>(() => {
     const list = this.rows() || [];
     if (list.length === 0) return 'none';
-    const total = this.totalScore();
-    const max = list.length * 15;
-    if (total === 0) return 'none';
-    if (total === max) return 'all';
+    const available = list.filter(row => supportedCrud(row) !== 0);
+    if (!available.some(row => (calculateRowMaskScore(row) & supportedCrud(row)) !== 0)) return 'none';
+    if (available.every(row => this.allSupportedChecked(row))) return 'all';
     return 'partial';
   });
 
@@ -533,6 +549,19 @@ export class PermissionsMatrixComponent {
 
   getDescription(row: PermissionMatrixRow): string {
     return row.description || getVietnameseFunctionDescription(row.code);
+  }
+
+  supports(row: PermissionMatrixRow, col: CrudColumnKey): boolean {
+    return (supportedCrud(row) & actionBits[col]) !== 0;
+  }
+
+  allSupportedChecked(row: PermissionMatrixRow): boolean {
+    const mask = supportedCrud(row);
+    return mask !== 0 && (calculateRowMaskScore(row) & mask) === mask;
+  }
+
+  supportedCount(row: PermissionMatrixRow): number {
+    return Object.values(actionBits).filter(bit => (supportedCrud(row) & bit) !== 0).length;
   }
 
   getRowScore(row: PermissionMatrixRow): number {
@@ -553,7 +582,7 @@ export class PermissionsMatrixComponent {
   }
 
   getColumnState(col: CrudColumnKey): 'all' | 'partial' | 'none' {
-    const list = this.rows() || [];
+    const list = this.rows().filter(row => this.supports(row, col));
     if (list.length === 0) return 'none';
     const checkedCount = list.filter(r => r[col]).length;
     if (checkedCount === 0) return 'none';
@@ -586,8 +615,12 @@ export class PermissionsMatrixComponent {
     return 'bg-white border-slate-300 text-transparent group-hover:border-indigo-500';
   }
 
+  canPublish(row: PermissionMatrixRow): boolean {
+    return row.code === 'PROPERTIES' && ((row.supportedActionMask ?? 0) & 17) === 17;
+  }
+
   togglePublication(row: PermissionMatrixRow): void {
-    if (this.readonly() || row.code !== "PROPERTIES") return;
+    if (this.readonly() || !this.canPublish(row)) return;
     this.rowsChange.emit(this.rows().map(r => r.functionId === row.functionId
       ? { ...r, canRead: true, canApprove: !r.canApprove }
       : r));
@@ -596,17 +629,16 @@ export class PermissionsMatrixComponent {
   toggleCell(row: PermissionMatrixRow, col: CrudColumnKey): void {
     if (this.readonly()) return;
     const updated = this.rows().map(r =>
-      r.functionId === row.functionId ? toggleCrudCellWithCascade(r, col) : r
+      r.functionId === row.functionId && this.supports(r, col) ? toggleCrudCellWithCascade(r, col) : r
     );
     this.rowsChange.emit(updated);
   }
 
   toggleRow(row: PermissionMatrixRow): void {
     if (this.readonly()) return;
-    const currentScore = calculateRowMaskScore(row);
-    const nextMask = currentScore === 15 ? 0 : 15;
+    const nextMask = this.allSupportedChecked(row) ? 0 : 15;
     const updated = this.rows().map(r =>
-      r.functionId === row.functionId ? applyScoreMaskToRow(r, nextMask) : r
+      r.functionId === row.functionId ? applySupportedPreset(r, nextMask) : r
     );
     this.rowsChange.emit(updated);
   }
@@ -616,14 +648,8 @@ export class PermissionsMatrixComponent {
     const state = this.getColumnState(col);
     const nextVal = state !== 'all';
     const updated = this.rows().map(r => {
-      if (col === 'canRead' && !nextVal) {
-        return applyScoreMaskToRow(r, 0);
-      }
-      return {
-        ...r,
-        [col]: nextVal,
-        canRead: nextVal ? true : r.canRead
-      };
+      if (!this.supports(r, col) || r[col] === nextVal) return r;
+      return toggleCrudCellWithCascade(r, col);
     });
     this.rowsChange.emit(updated);
   }
@@ -636,7 +662,7 @@ export class PermissionsMatrixComponent {
 
   applyGlobalScorePreset(maskScore: number): void {
     if (this.readonly()) return;
-    const updated = this.rows().map(r => applyScoreMaskToRow(r, maskScore));
+    const updated = this.rows().map(r => applySupportedPreset(r, maskScore));
     this.rowsChange.emit(updated);
   }
 }

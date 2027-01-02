@@ -652,7 +652,22 @@ public sealed class StayLifecycleHttpPipelineTests
             });
             Assert.Equal(HttpStatusCode.OK, updateCleanResp.StatusCode);
 
-            // 7f. Now room is Clean -> Check-in succeeds!
+            // 7f. Cleaning does not waive the actual checkout buffer.
+            var tooEarly = await client.PostAsync($"/api/reservations/{res2Id}/check-in?propertyId={propId}", null);
+            Assert.Equal(HttpStatusCode.Conflict, tooEarly.StatusCode);
+            Assert.Contains("ERR_ROOM_TURNOVER", await tooEarly.Content.ReadAsStringAsync());
+
+            // Age only this test room's checkout, leaving the new booking and its dates untouched.
+            await using (var turnoverDb = CreateSeedDbContext(baseConnStr, testSchema, tenantId))
+            {
+                var cleaned = await turnoverDb.Rooms.IgnoreQueryFilters().SingleAsync(r => r.Id == room1Id);
+                Assert.Equal(RoomStatus.Clean, cleaned.Status);
+                Assert.NotNull(cleaned.LastCheckOutAtUtc);
+                cleaned.LastCheckOutAtUtc = DateTime.UtcNow.AddDays(-1);
+                await turnoverDb.SaveChangesAsync();
+            }
+
+            // 7g. The same check-in succeeds when both conditions hold.
             var checkInCleanResp = await client.PostAsync($"/api/reservations/{res2Id}/check-in?propertyId={propId}", null);
             Assert.Equal(HttpStatusCode.OK, checkInCleanResp.StatusCode);
             var checkInCleanJson = await checkInCleanResp.Content.ReadFromJsonAsync<JsonElement>();

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HotelSaas.Application.Staff.Commands.DeleteStaffMember;
 
-public sealed record DeleteStaffMemberCommand(Guid Id) : IRequest<bool>;
+public sealed record DeleteStaffMemberCommand(Guid Id, bool RestoreInheritance = false) : IRequest<bool>;
 
 public sealed class DeleteStaffMemberCommandHandler : IRequestHandler<DeleteStaffMemberCommand, bool>
 {
@@ -46,10 +46,32 @@ public sealed class DeleteStaffMemberCommandHandler : IRequestHandler<DeleteStaf
             throw new NotFoundException(nameof(TenantStaff), request.Id);
         }
 
+        if (_user.UserId == staff.UserId)
+            throw new ForbiddenException("ERR_STAFF_SELF", "Bạn không thể tự thu hồi phân công của mình.");
+        StaffAccess.EnsureOwnerAccess(_user, StaffAccess.EffectiveRole(staff));
         if (await StaffAccess.IsLastOwnerAsync(_context, staff, cancellationToken))
             throw new InvalidOperationException("Không thể xóa chủ cơ sở (Owner) duy nhất của hệ thống.");
 
-        _context.TenantStaffMembers.Remove(staff);
+        if (request.RestoreInheritance && !StaffAccess.CanManageOwners(_user))
+            throw new ForbiddenException("ERR_STAFF_OWNER", "Chỉ chủ chuỗi được khôi phục quyền kế thừa.");
+
+        var hasParent = staff.PropertyId.HasValue && await _context.TenantStaffMembers.AnyAsync(s =>
+            s.TenantId == tenantId.Value && s.UserId == staff.UserId && s.PropertyId == null &&
+            (!request.RestoreInheritance || s.IsActive), cancellationToken);
+        if (request.RestoreInheritance && (!hasParent || staff.IsActive))
+            throw new ConflictException("ERR_STAFF_INHERITANCE",
+                "Cần phân công đã khóa tại chi nhánh và quyền toàn chuỗi đang hoạt động.");
+
+        // An inactive branch assignment prevents fallback to the tenant-wide grant.
+        if (hasParent && !request.RestoreInheritance)
+        {
+            staff.IsActive = false;
+            staff.UpdatedAtUtc = DateTime.UtcNow;
+        }
+        else
+        {
+            _context.TenantStaffMembers.Remove(staff);
+        }
         await _context.SaveChangesAsync(cancellationToken);
         if (tx != null) await tx.CommitAsync(cancellationToken);
         return true;

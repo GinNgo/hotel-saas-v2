@@ -131,6 +131,7 @@ public sealed partial class PlatformAndGovernanceWave3Tests
         await Assert.ThrowsAsync<ValidationException>(() => h.Mediator.Send(create with { EndDate = create.StartDate.AddDays(-1) }));
         Assert.Empty(h.Db.TenantContractList);
 
+        await h.Mediator.Send(NewPlan());
         var created = await h.Mediator.Send(create);
         Assert.Equal("HD-001", created.ContractNumber);
         await Assert.ThrowsAsync<ConflictException>(() => h.Mediator.Send(create with { ContractNumber = "HD-001" }));
@@ -143,18 +144,29 @@ public sealed partial class PlatformAndGovernanceWave3Tests
         var h = new TestHarness();
         var tenantId = Guid.NewGuid();
         h.Db.TenantList.Add(new Tenant { Id = tenantId });
+        await h.Mediator.Send(NewPlan());
         var created = await h.Mediator.Send(NewContract(tenantId));
-        Assert.Equal("Active", created.Status);
-        Assert.NotNull(created.SignedAtUtc);
-        Assert.NotNull(created.DigitalSignatureHash);
+        Assert.Equal("Draft", created.Status);
+        Assert.Null(created.SignedAtUtc);
+        Assert.Null(created.DigitalSignatureHash);
+        var activated = await h.Mediator.Send(new UpdateAdminContractStatusCommand(created.Id, "Active"));
+        Assert.Equal("Active", activated.Status);
+        Assert.Null(activated.SignedAtUtc);
+        Assert.Null(activated.DigitalSignatureHash);
+
+        // An agreement signed outside this application already has its own evidence.
+        var signed = Assert.Single(h.Db.TenantContractList);
+        var signedAt = DateTime.UtcNow;
+        signed.SignedAtUtc = signedAt;
+        signed.DigitalSignatureHash = "legacy-signature-reference";
         await Assert.ThrowsAsync<BadRequestException>(() =>
             h.Mediator.Send(new UpdateAdminContractStatusCommand(created.Id, "Active,PendingRenewal")));
         Assert.Equal(TenantContractStatus.Active, Assert.Single(h.Db.TenantContractList).Status);
 
         var updated = await h.Mediator.Send(new UpdateAdminContractStatusCommand(created.Id, "Terminated", "Thanh lý"));
         Assert.Equal("Terminated", updated.Status);
-        Assert.Equal(created.SignedAtUtc, updated.SignedAtUtc);
-        Assert.Equal(created.DigitalSignatureHash, updated.DigitalSignatureHash);
+        Assert.Equal(signedAt, updated.SignedAtUtc);
+        Assert.Equal("legacy-signature-reference", updated.DigitalSignatureHash);
         Assert.StartsWith("Bản gốc", updated.Notes);
         Assert.EndsWith("Thanh lý", updated.Notes);
         Assert.Empty(await h.Mediator.Send(new GetAdminContractsQuery("Active")));
@@ -208,6 +220,7 @@ public sealed partial class PlatformAndGovernanceWave3Tests
             new Room { TenantId = otherId, IsActive = true }
         ]);
 
+        await h.Mediator.Send(NewPlan());
         var created = await h.Mediator.Send(NewContract(tenantId));
         var detail = await h.Mediator.Send(new GetAdminContractByIdQuery(created.Id));
         Assert.Equal(1, detail.ActivePropertiesCount);

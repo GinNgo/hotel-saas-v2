@@ -299,6 +299,7 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
             cancellationToken: cancellationToken);
         reservation.UpdatedAtUtc = utcNow;
         room.Status = RoomStatus.Dirty;
+        room.LastCheckOutAtUtc = utcNow;
         room.UpdatedAtUtc = utcNow;
 
         // 5a. Auto-generate HousekeepingTask for room turnaround (Urgent if confirmed check-in today/tomorrow)

@@ -13,6 +13,17 @@ public static class ReservationTimeHelper
 {
     public const int MinimumTurnoverBufferMinutes = 30;
 
+    // BR-TURN01: the actual checkout survives the transition to Clean, unlike the
+    // previous reservation's inventory hold. Equality at the boundary is permitted.
+    public static DateTime? TurnoverEndsAtUtc(DateTime? lastCheckOutAtUtc, int bufferMinutes) =>
+        lastCheckOutAtUtc?.AddMinutes(Math.Max(MinimumTurnoverBufferMinutes, bufferMinutes));
+
+    public static bool IsInTurnover(DateTime? lastCheckOutAtUtc, DateTime arrivalUtc, int bufferMinutes) =>
+        arrivalUtc < TurnoverEndsAtUtc(lastCheckOutAtUtc, bufferMinutes);
+
+    public static string TurnoverMessage(DateTime readyAtUtc) =>
+        $"Phòng đang trong thời gian đệm sau trả phòng. Chỉ nhận khách từ {TimeZoneInfo.ConvertTimeFromUtc(readyAtUtc, GetVietnamTimeZone()):HH:mm:ss dd/MM/yyyy} (giờ Việt Nam) khi phòng đã sạch.";
+
     public static TimeZoneInfo GetVietnamTimeZone()
     {
         if (TimeZoneInfo.TryFindSystemTimeZoneById("Asia/Ho_Chi_Minh", out var tz)) return tz;

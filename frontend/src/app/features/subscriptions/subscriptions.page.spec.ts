@@ -358,6 +358,17 @@ describe('SubscriptionsPage — SePay VietQR & VNPay Feature Flag', () => {
     expect(component.quote({ ...samplePlans[0], prices: [] }, 0)).toBeUndefined();
   });
 
+  it('does not promise to extend an undated legacy entitlement', async () => {
+    mockSubscriptionService.getCurrentSubscription.mockReturnValue(of({
+      ...active, pricePerCycle: 0, currentPeriodEndUtc: '9999-12-31T23:59:59.9999999'
+    }));
+    mockAlertService.confirmAction.mockResolvedValue(false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Chưa có ngày hết hạn');
+    await component.upgradeTo(samplePlans[0]);
+    expect(mockAlertService.confirmAction.mock.calls[0][0].text).toContain('bắt đầu khi thanh toán thành công');
+  });
+
   it('uses the server quote and plan code for a renewal', async () => {
     const plan: SubscriptionPackageDto = { ...samplePlans[0], planCode: 'STD', prices: [
       { billingCycle: 4, months: 24, amount: 18000000, originalAmount: 23760000,

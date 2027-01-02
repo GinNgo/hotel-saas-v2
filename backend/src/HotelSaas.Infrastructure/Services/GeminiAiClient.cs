@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.Net.ServerSentEvents;
+using System.Text;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HotelSaas.Application.Common.Interfaces;
@@ -93,19 +95,21 @@ public sealed class GeminiAiClient : IGeminiAiClient
     public Task<GeminiCallResult> GenerateGroundedReplyAsync(
         GeminiReplyRequest request,
         CancellationToken cancellationToken = default)
-        => GenerateAsync(request.SystemInstruction, request.GroundingSummary, null, cancellationToken);
+        => GenerateAsync(request.SystemInstruction, request.GroundingSummary, null, cancellationToken, request.OnDelta);
 
     /// <summary>Sends sanitized content, applies the request deadline, and reads the first candidate and usage.</summary>
     /// <param name="systemInstruction">The instructions that govern the model response.</param>
     /// <param name="prompt">Sanitized input or an approved database summary.</param>
     /// <param name="responseSchema">The optional Gemini schema used for structured output.</param>
     /// <param name="cancellationToken">The caller's cancellation token.</param>
+    /// <param name="onDelta">Optional consumer of streamed answer parts.</param>
     /// <returns>A usable candidate or a sanitized failure with available timing and token counts.</returns>
     private async Task<GeminiCallResult> GenerateAsync(
         string systemInstruction,
         string prompt,
         JsonElement? responseSchema,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<string, Task>? onDelta = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!IsAvailable)
@@ -122,7 +126,8 @@ public sealed class GeminiAiClient : IGeminiAiClient
             return Failure("invalid_endpoint", timer);
         }
 
-        var endpoint = new Uri($"{baseUri.AbsoluteUri.TrimEnd('/')}/models/{Uri.EscapeDataString(_options.Model)}:generateContent");
+        var method = onDelta == null ? "generateContent" : "streamGenerateContent?alt=sse";
+        var endpoint = new Uri($"{baseUri.AbsoluteUri.TrimEnd('/')}/models/{Uri.EscapeDataString(_options.Model)}:{method}");
         using var request = new HttpRequestMessage(HttpMethod.Post, endpoint);
         try
         {
@@ -168,11 +173,36 @@ public sealed class GeminiAiClient : IGeminiAiClient
                 return Failure($"http_{(int)response.StatusCode}", timer);
             }
 
-            var payload = await response.Content.ReadFromJsonAsync<GenerateContentResponse>(deadline.Token);
-            var parts = payload?.Candidates?.FirstOrDefault()?.Content?.Parts;
-            var text = parts is null
-                ? null
-                : string.Concat(parts.OfType<ContentPart>().Where(part => !part.Thought).Select(part => part.Text));
+            GenerateContentResponse? payload;
+            string text;
+            if (onDelta == null)
+            {
+                payload = await response.Content.ReadFromJsonAsync<GenerateContentResponse>(deadline.Token);
+                text = PublicText(payload);
+            }
+            else
+            {
+                await using var stream = await response.Content.ReadAsStreamAsync(deadline.Token);
+                var answer = new StringBuilder();
+                payload = null;
+                var finished = false;
+                await foreach (var item in SseParser.Create(stream).EnumerateAsync(deadline.Token))
+                {
+                    payload = JsonSerializer.Deserialize<GenerateContentResponse>(item.Data, JsonSerializerOptions.Web);
+                    var reason = payload?.Candidates?.FirstOrDefault()?.FinishReason;
+                    if (reason != null && reason != "STOP")
+                    {
+                        return Failure("incomplete_candidate", timer, payload?.UsageMetadata);
+                    }
+                    finished |= reason == "STOP";
+                    var delta = PublicText(payload);
+                    if (delta.Length == 0) continue;
+                    answer.Append(delta);
+                    await onDelta(delta);
+                }
+                if (!finished) return Failure("incomplete_candidate", timer, payload?.UsageMetadata);
+                text = answer.ToString();
+            }
 
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -226,9 +256,14 @@ public sealed class GeminiAiClient : IGeminiAiClient
     /// <param name="UsageMetadata">The provider-reported token counts, when present.</param>
     private sealed record GenerateContentResponse(Candidate?[]? Candidates, UsageMetadata? UsageMetadata);
 
+    private static string PublicText(GenerateContentResponse? payload) =>
+        string.Concat((payload?.Candidates?.FirstOrDefault()?.Content?.Parts ?? [])
+            .OfType<ContentPart>().Where(part => !part.Thought).Select(part => part.Text));
+
     /// <summary>Projects a generated candidate.</summary>
     /// <param name="Content">The candidate's content, when present.</param>
-    private sealed record Candidate(CandidateContent? Content);
+    /// <param name="FinishReason">Signals whether the streamed candidate completed normally.</param>
+    private sealed record Candidate(CandidateContent? Content, string? FinishReason);
 
     /// <summary>Projects the content collection of a candidate.</summary>
     /// <param name="Parts">The ordered content parts, when present.</param>

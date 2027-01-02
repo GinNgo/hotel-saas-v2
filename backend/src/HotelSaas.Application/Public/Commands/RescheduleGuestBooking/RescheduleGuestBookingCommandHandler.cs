@@ -223,6 +223,11 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
 
         // 4. Verify physical room has no overlapping active reservations (excluding self)
         var bufferMinutes = Math.Max(ReservationTimeHelper.MinimumTurnoverBufferMinutes, property.BufferMinutes);
+        if (ReservationTimeHelper.IsInTurnover(reservation.Room?.LastCheckOutAtUtc, effectiveStartUtc, bufferMinutes))
+        {
+            await tx.RollbackAsync(cancellationToken);
+            throw new ConflictException("ERR_ROOM_UNAVAILABLE", "Giờ nhận mới chưa đủ khoảng đệm sau lượt trả phòng trước.");
+        }
         var otherRoomReservations = await _context.Reservations
             .IgnoreQueryFilters()
             .AsNoTracking()

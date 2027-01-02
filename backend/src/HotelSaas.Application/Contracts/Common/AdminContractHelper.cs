@@ -1,6 +1,7 @@
 using System;
-using System.Security.Cryptography;
-using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Platform;
@@ -24,6 +25,7 @@ internal static class AdminContractHelper
     {
         Id = contract.Id,
         TenantId = contract.TenantId,
+        TenantCode = contract.Tenant?.Code ?? string.Empty,
         TenantName = contract.Tenant?.Name ?? "Đối tác chưa đặt tên",
         ContractNumber = contract.ContractNumber,
         PlanCode = contract.PlanCode,
@@ -99,8 +101,12 @@ internal static class AdminContractHelper
             ? cycle
             : throw new BadRequestException("ERR_BILLING_CYCLE", "Chu kỳ thanh toán không hợp lệ.");
 
-    internal static string GenerateDigitalSignatureHash(string contractNumber, Guid tenantId)
+    internal static async Task<SubscriptionPlan> RequireActivePlanAsync(
+        IApplicationDbContext context, string code, CancellationToken cancellationToken)
     {
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{contractNumber}-{tenantId}-{DateTime.UtcNow:O}")));
+        var normalized = code.Trim().ToUpperInvariant();
+        return await context.SubscriptionPlans.AsNoTracking()
+            .FirstOrDefaultAsync(plan => plan.Code == normalized && plan.IsActive, cancellationToken)
+            ?? throw new BadRequestException("ERR_CONTRACT_PLAN", "Gói dịch vụ không tồn tại hoặc đã ngừng cung cấp.");
     }
 }

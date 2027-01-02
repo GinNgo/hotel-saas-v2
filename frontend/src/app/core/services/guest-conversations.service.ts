@@ -1,3 +1,4 @@
+import { streamChat } from './chat-stream';
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { map, Observable } from 'rxjs';
@@ -29,10 +30,11 @@ export class GuestConversationsService {
     return this.http.get<ApiResponse<ConversationMessage[]>>(this.messageUrl(id)).pipe(map(payload));
   }
 
-  send(id: string, clientMessageId: string, message: string, location?: AiChatLocation): Observable<AiChatResponse> {
-    return this.http.post<ApiResponse<AiChatResponse>>(this.messageUrl(id), {
-      clientMessageId, message, location,
-    }).pipe(map(payload));
+  send(id: string, clientMessageId: string, message: string, location?: AiChatLocation,
+       onText?: (text: string) => void): Observable<AiChatResponse> {
+    const body = { clientMessageId, message, location };
+    if (onText) return streamChat(this.http, this.messageUrl(id), body, onText);
+    return this.http.post<ApiResponse<AiChatResponse>>(this.messageUrl(id), body).pipe(map(payload));
   }
 
   booking(id: string): Observable<Pick<GuestBookingSummaryDto, 'property' | 'roomTypeName' | 'checkInDate' | 'checkOutDate' | 'status'>> {

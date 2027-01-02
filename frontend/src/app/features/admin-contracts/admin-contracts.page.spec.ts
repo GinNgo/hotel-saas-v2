@@ -100,14 +100,14 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
   beforeEach(async () => {
     mockContractsService = {
       getAllContracts: vi.fn().mockReturnValue(of(sampleContracts)),
-      createContract: vi.fn().mockReturnValue(of(sampleContracts[0])),
+      createContract: vi.fn().mockReturnValue(of({ ...sampleContracts[0], tenantId: 'tenant-guid-1', status: 'Draft' })),
       updateContractStatus: vi.fn().mockImplementation((id: string, req: UpdateContractStatusRequest) =>
         of({
           ...sampleContracts[1],
           id,
           status: req.status,
           notes: req.note,
-          hasDigitalSignature: req.status === 'Active'
+          hasDigitalSignature: false
         })
       )
     };
@@ -252,10 +252,10 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
     expect(component.contractList.filtered()[0].contractNumber).toBe('HD-2026-0002');
   });
 
-  it('should sign and activate a contract without client-side hash and preserve full fields', async () => {
+  it('records confirmed effectiveness without claiming an electronic signature', async () => {
     component.ngOnInit();
     const pendingContract = sampleContracts[1];
-    await component.signContract(pendingContract);
+    await component.activateContract(pendingContract);
 
     expect(mockContractsService.updateContractStatus).toHaveBeenCalledWith(
       pendingContract.id,
@@ -269,6 +269,8 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
     const updatedInList = component.contracts().find(c => c.id === pendingContract.id);
     expect(updatedInList?.planName).toBe('Gói Doanh Nghiệp (Enterprise)');
     expect(updatedInList?.contractValue).toBe(15990000);
+    expect(updatedInList?.hasDigitalSignature).toBe(false);
+    expect(sentPayload['note']).not.toContain('ký số');
     expect(mockAlertService.success).toHaveBeenCalled();
   });
 
@@ -403,7 +405,7 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
 
   it('guards invalid transitions, cancellation, repeated clicks and failed termination', async () => {
     component.ngOnInit();
-    await component.signContract(sampleContracts[0]);
+    await component.activateContract(sampleContracts[0]);
     await component.terminateContract(sampleContracts[1]);
     mockAlertService.confirmDelete.mockResolvedValueOnce(false);
     await component.terminateContract(sampleContracts[0]);
@@ -418,6 +420,47 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
     expect(mockAlertService.error).toHaveBeenCalledWith('Đã hết hạn');
     expect(component.busy()).toBe(false);
     expect(component.contracts()[0].status).toBe('Active');
+  });
+
+  it('clears stale rows on refresh failure and refuses actions on them', async () => {
+    component.ngOnInit();
+    mockContractsService.getAllContracts.mockReturnValueOnce(throwError(() => new Error('offline')));
+    component.reload();
+    expect(component.hasLoaded()).toBe(false);
+    expect(component.contracts()).toEqual([]);
+    await component.terminateContract(sampleContracts[0]);
+    expect(mockContractsService.updateContractStatus).not.toHaveBeenCalled();
+  });
+
+  it('submits a draft once, checks the tenant and reloads once on success', async () => {
+    component.ngOnInit();
+    component.openCreateModal();
+    component.newTenantId = 'tenant-guid-1';
+    component.newRepName = 'Nguyễn An';
+    component.newRepEmail = 'an@example.test';
+    const pending = new Subject<TenantContractDto>();
+    mockContractsService.createContract.mockReturnValueOnce(pending);
+    await Promise.all([component.submitCreateContract(), component.submitCreateContract()]);
+    expect(mockContractsService.createContract).toHaveBeenCalledTimes(1);
+    pending.next({ ...sampleContracts[0], status: 'Draft' });
+    pending.complete();
+    expect(component.showCreateModal()).toBe(true);
+    expect(mockAlertService.success).not.toHaveBeenCalled();
+    expect(mockContractsService.getAllContracts).toHaveBeenCalledTimes(1);
+    await component.submitCreateContract();
+    expect(component.showCreateModal()).toBe(false);
+    expect(mockContractsService.getAllContracts).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects a status response for a different tenant', async () => {
+    component.ngOnInit();
+    mockContractsService.updateContractStatus.mockReturnValueOnce(of({
+      ...sampleContracts[1], tenantId: 'another-tenant', status: 'Active'
+    }));
+    await component.activateContract(sampleContracts[1]);
+    expect(component.contracts()[1].status).toBe('PendingSignature');
+    expect(mockAlertService.success).not.toHaveBeenCalled();
+    expect(mockAlertService.error).toHaveBeenCalledOnce();
   });
 
   it('filters all 21 contracts before paging', () => {

@@ -107,22 +107,24 @@ public sealed class InitiateSubscriptionUpgradeCommandHandler
         }
         else
         {
+            var legacyTier = await SubscriptionCatalogHelper.LegacyTierAsync(_context, tenantId.Value, cancellationToken);
             var basePlan = SubscriptionCatalogHelper.ResolvePlanForTier(catalog, SubscriptionTier.Basic);
             subscription = new Subscription
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId.Value,
-                Tier = SubscriptionTier.Basic,
+                Tier = legacyTier ?? SubscriptionTier.Basic,
                 BillingCycle = BillingCycle.Monthly,
-                Status = SubscriptionStatus.Trial,
-                PricePerCycle = basePlan.MonthlyPrice,
+                Status = legacyTier.HasValue ? SubscriptionStatus.Active : SubscriptionStatus.Trial,
+                PricePerCycle = legacyTier.HasValue ? 0m : basePlan.MonthlyPrice,
                 Currency = "VND",
                 CurrentPeriodStartUtc = now,
-                CurrentPeriodEndUtc = now,
-                AutoRenew = true,
+                CurrentPeriodEndUtc = legacyTier.HasValue ? DateTime.MaxValue : now,
+                AutoRenew = !legacyTier.HasValue,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             };
+            await SubscriptionCatalogHelper.EnsurePlanChangeAsync(_context, subscription, targetPlan, now, cancellationToken);
             _context.Subscriptions.Add(subscription);
         }
 

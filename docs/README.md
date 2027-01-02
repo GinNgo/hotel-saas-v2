@@ -23,7 +23,7 @@ docs/
 ├── ai-usage-log/     # 7. Sổ Tổng hợp Nhật ký Sử dụng AI & Phản biện Lỗi/Ảo giác (Tuần 01..10)
 ├── test-plan/        # 8. Chiến lược & Thống kê Thực thi Kiểm thử Tự động Đa tầng
 ├── legacy-analysis/  # 9. Phân tích Nghiệp vụ Tham chiếu từ Hệ thống Cũ sang Kiến trúc SaaS v2
-└── resources/        # 10. Dữ liệu Hành chính Việt Nam 2 Cấp (34 Tỉnh/Thành & 10.060 Xã/Phường)
+└── resources/        # 10. Dữ liệu Hành chính Việt Nam 2 Cấp (34 tỉnh/thành và 3.321 đơn vị cấp xã)
 ```
 
 ---
@@ -147,6 +147,9 @@ Thư mục: [`docs/team/`](team/)
 
 Thư mục: [`docs/resources/`](resources/)
 
-* [`DMTinhThanh_2Cap.csv`](resources/DMTinhThanh_2Cap.csv): Danh mục 34 Tỉnh/Thành phố trực thuộc Trung ương theo mô hình hành chính 2 cấp Việt Nam.
-* [`DMXaPhuong_2Cap.csv`](resources/DMXaPhuong_2Cap.csv): Danh mục 10.060 Xã/Phường/Đặc khu chuẩn hóa 2 cấp Việt Nam.
-* *(Ghi chú: Bộ dữ liệu runtime được nhúng trực tiếp tại `backend/src/HotelSaas.Infrastructure/Resources/Locations/` và phục vụ qua bộ đệm byte UTF-8 trên `LocationsController`)*.
+Danh mục hành chính hai cấp lấy từ [Cục Thống kê](https://danhmuchanhchinh.nso.gov.vn/DMDVHC.asmx) với `DenNgay=02/01/2027`.
+
+* [`DMTinhThanh_2Cap.csv`](resources/DMTinhThanh_2Cap.csv) chứa 25 tỉnh và 9 thành phố trực thuộc trung ương từ `DanhMucTinh`.
+* [`DMXaPhuong_2Cap.csv`](resources/DMXaPhuong_2Cap.csv) chứa 3.321 đơn vị từ `DanhMucPhuongXa`, gồm 2.599 xã, 709 phường và 13 đặc khu. Mỗi dòng liên kết trực tiếp với tỉnh/thành qua `MaTinh`.
+
+Khi cập nhật, giữ mã tỉnh và mã cấp xã ở dạng chuỗi 2 và 5 chữ số, chuẩn hóa tên theo Unicode NFC và bỏ khoảng trắng thừa. Đồng bộ hai tệp với bản nhúng trong `backend/src/HotelSaas.Infrastructure/Resources/Locations/` và tên tỉnh/thành dự phòng trên giao diện. Sau khi build lại API, đối chiếu `GET /api/locations/provinces` và `GET /api/locations/provinces/{provinceCode}/wards` theo mã, tên, loại và tỉnh/thành trực thuộc.

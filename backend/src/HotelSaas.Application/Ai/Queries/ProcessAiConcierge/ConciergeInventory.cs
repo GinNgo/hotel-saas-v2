@@ -169,7 +169,7 @@ internal sealed class ConciergeInventory
         var physicalRooms = await Scope(_context.Rooms, isPublic)
             .Where(room => typeIds.Contains(room.RoomTypeId) && propertyIds.Contains(room.PropertyId) &&
                            room.IsActive && room.Status != RoomStatus.OutOfService)
-            .Select(room => new { room.Id, room.RoomTypeId, room.PropertyId, room.TenantId })
+            .Select(room => new { room.Id, room.RoomTypeId, room.PropertyId, room.TenantId, room.LastCheckOutAtUtc })
             .ToListAsync(cancellationToken);
         // RoomType has no lifecycle flag. A type is bookable only if it has usable physical inventory.
         var roomsByType = physicalRooms.ToLookup(room => (room.RoomTypeId, room.PropertyId, room.TenantId));
@@ -197,7 +197,8 @@ internal sealed class ConciergeInventory
                     criteria.CheckIn!.Value, criteria.CheckOut!.Value, property.CheckInTime, property.CheckOutTime)
                 : default;
             int? available = hasStay
-                ? rooms.Count(room => holdsByRoom[(room.Id, property.Id, property.TenantId)].All(
+                ? rooms.Count(room => !ReservationTimeHelper.IsInTurnover(room.LastCheckOutAtUtc, startUtc, property.BufferMinutes) &&
+                    holdsByRoom[(room.Id, property.Id, property.TenantId)].All(
                     reservation => !Overlaps(reservation, property, startUtc, endUtc)))
                 : null;
             if (available == 0)

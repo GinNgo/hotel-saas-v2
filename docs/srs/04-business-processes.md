@@ -11,7 +11,7 @@
 flowchart TD
     Start(["Chủ cơ sở đăng ký đối tác"]) --> Register["Tạo tài khoản Owner & hồ sơ Tenant"]
     Register --> DualVerify["Xác minh kép Email + Firebase SMS OTP"]
-    DualVerify --> CreateProp["Khởi tạo Chi nhánh (Property)<br/>Chọn 34 tỉnh/thành & 10.060 xã/phường 2 cấp"]
+    DualVerify --> CreateProp["Khởi tạo Chi nhánh (Property)<br/>Chọn địa chỉ từ 34 tỉnh/thành và 3.321 đơn vị cấp xã"]
 
     CreateProp --> C1["Tạo Hạng phòng & Bảng giá<br/>(Gói 2 giờ đầu, giờ thêm, giá qua đêm)"]
     CreateProp --> C2["Tạo danh sách Phòng vật lý<br/>& gắn SmartLockDevice mô phỏng"]

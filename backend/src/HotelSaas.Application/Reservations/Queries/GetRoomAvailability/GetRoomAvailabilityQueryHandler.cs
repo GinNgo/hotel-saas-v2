@@ -172,8 +172,11 @@ public sealed class GetRoomAvailabilityQueryHandler : IRequestHandler<GetRoomAva
         foreach (var room in rooms)
         {
             var roomReservations = reservationsByRoom[room.Id];
-            bool isConflict = false;
-            string? conflictReason = null;
+            var readyAt = ReservationTimeHelper.TurnoverEndsAtUtc(room.LastCheckOutAtUtc, bufferMinutes);
+            bool isConflict = effectiveStartUtc < readyAt;
+            string? conflictReason = readyAt is { } until && isConflict
+                ? ReservationTimeHelper.TurnoverMessage(until)
+                : null;
 
             foreach (var existing in roomReservations)
             {

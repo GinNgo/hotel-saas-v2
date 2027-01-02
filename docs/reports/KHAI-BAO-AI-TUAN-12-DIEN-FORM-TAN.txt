@@ -1,0 +1,35 @@
+KHAI BÁO SỬ DỤNG AI — TUẦN 12 (TUẦN CUỐI)
+Đề tài 578: Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (LuxeStay Cloud)
+Sinh viên: Trần Trọng Tân — MSSV: 24TX810025
+Thời gian báo cáo: 26/12/2026 – 30/12/2026
+Nhánh làm việc: feature/tan-week12-backend-coverage-uat-final
+
+============================================================
+Ô 1 — CÔNG CỤ AI ĐÃ SỬ DỤNG
+============================================================
+Google Antigravity, ChatGPT
+
+============================================================
+Ô 2 — PHIÊN BẢN / MODEL
+============================================================
+Gemini 4 Neon (Google Antigravity), ChatGPT (soạn thảo khung yêu cầu công việc Tuần 12)
+
+============================================================
+Ô 3 — TÓM TẮT PROMPT & NỘI DUNG ĐÃ THỰC HIỆN (TRẦN TRỌNG TÂN)
+============================================================
+1. Đối chiếu và nâng cao độ phủ nhánh Backend (Chỉ tiêu M18):
+   - Tải và kiểm chứng artifact backend-coverage từ CI Run 52627728612 (origin/develop @ 3c4e32a).
+   - Tái lập đo baseline cục bộ trên PostgreSQL 17 bằng scripts/coverage/m18.py (2.047 PASS, 82,55% nhánh M18).
+   - Phân tích nhánh chưa phủ trong các phân hệ phụ trách (SendInvoiceEmail, CashierShift, CheckIn/CheckOut & StaySurcharge, TenantPropertyContextMiddleware) và bổ sung 4 bộ unit test mới gồm 47 ca kiểm thử nhánh giá trị cao (0 sửa mã production).
+   - Đo lại toàn bộ độ phủ M18 (2.094 PASS, 0 Failed, 0 Warning): tăng độ phủ nhánh M18 từ 82,55% lên 83,92% (+1,37 điểm phần trăm, +103 nhánh; Payments tăng +3,22 điểm phần trăm từ 80,23% lên 83,45%).
+
+2. Kiểm thử hồi quy Frontend, Playwright Local/Staging & Xác minh REC-07, NV03, Mobile:
+   - Chạy đầy đủ Angular Build (PASS), Vitest (125/125 files, 1.801/1.801 PASS), TypeScript Strict (0 lỗi), npm audit (0 lỗ hổng) và dotnet vulnerable package audit (0 lỗ hổng).
+   - Tách phòng fixture riêng 205 (Standard Twin Q1) cho role-handoff.spec.ts và chạy gộp toàn bộ 43/43 kịch bản Playwright Local PASS (0 FAIL, 0 SKIP, --retries=0, 146,31s; trong đó role-handoff gồm 29/29 bước UAT kỹ thuật PASS), cùng 12/12 kịch bản Staging @public chỉ đọc PASS (43,4s).
+   - Bảo trì 5 điểm chọn/assertion E2E trong frontend/e2e/** theo cập nhật giao diện PR #118 (bảng lịch sử ca 7 cột, lọc /api/* 403 trên localhost, #reservationSearchInput, tránh chọn trùng phòng E2E_ROOM_NUMBER trong Flow 06, mở thẻ phòng SmartLock).
+   - Xác minh kỹ thuật REC-07 (cảnh báo Blacklist đồng bộ ở CRM, danh sách đặt phòng, modal Check-in), NV03 (đổi mã đơn tại Thu ngân xóa sạch folio cũ), và Mobile Buồng phòng 320x568 / 375x812 / 390x844 / 390x844 + zoom 20px (0px tràn ngang, 0 lỗi API 403).
+
+3. Chuẩn bị thực nghiệm người thật, phối hợp k6 & tài liệu bảo vệ:
+   - Tự kiểm tra bộ công cụ thu thập UAT/KPI/SUS (calculate-week11-metrics.mjs --self-test: PASS 100%) và giữ trung thực trạng thái WAITING FOR HUMAN PARTICIPANTS (0 dữ liệu người thật giả).
+   - Rà soát trạng thái k6 sau mốc 17/12/2026 để phối hợp Nguyễn Khôi Nguyên chạy lại trên Linux/CI.
+   - Thu thập 12 ảnh minh chứng thực tế không chứa secret/PII, hoàn thiện báo cáo Tuần 12, kịch bản demo 11 bước và 12 câu hỏi bảo vệ Hội đồng kèm đường dẫn mã nguồn chính xác.

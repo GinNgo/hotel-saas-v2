@@ -17,6 +17,12 @@ public static class DestinationAdvice
     internal static AiConciergeResponse? SmallTalk(string prompt)
     {
         var text = Words(prompt);
+        // Match a whole social turn, so a greeting followed by a search still reaches inventory.
+        if (Regex.IsMatch(text, @"^(?:(?:xin chao|chao|hi|hello|hey) )?(?:(?:ban|cau|em|anh|chi|may) (?:la ai|ten (?:la )?gi|(?:co the )?lam (?:duoc )?gi|co phai (?:la )?(?:ai|bot) khong)|ten (?:cua )?ban la gi|gioi thieu (?:ve )?ban than|who are you|what is your name|what can you do)(?: vay| the| nhi| di| nao| ha| a| nhe| nha)*$"))
+        {
+            return Local("Greeting", "Mình là trợ lý AI của LuxeStay. Mình giúp bạn chọn điểm đến và tìm phòng nhé!");
+        }
+
         if (Regex.IsMatch(text, @"^(?:xin chao|chao|alo|hi|hello|hey|good morning|good evening)(?: ban| em| anh| chi| luxestay| ai| ad| bot)?(?: oi| nhe| a| nha)?$"))
         {
             return Local("Greeting", "Chào bạn! Mình có thể giúp gì cho chuyến đi của bạn?");

@@ -21,6 +21,7 @@ public sealed record StaffMemberDto
     public StaffRole StaffRole { get; init; }
     public string StaffRoleName { get; init; } = string.Empty;
     public bool IsActive { get; init; }
+    public bool CanRestoreInheritance { get; init; }
     public DateTime CreatedAtUtc { get; init; }
     public bool InvitedViaEmail { get; init; }
 }

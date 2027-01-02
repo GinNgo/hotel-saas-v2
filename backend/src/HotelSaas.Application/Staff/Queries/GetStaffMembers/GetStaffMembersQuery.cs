@@ -12,6 +12,11 @@ public sealed record StaffRoleCounts(int Managers, int Receptionists, int Housek
 
 public sealed record StaffPageResult(IReadOnlyList<StaffMemberDto> Items, int TotalCount, int Page, int PageSize, StaffRoleCounts RoleCounts)
 {
+    public int AccountCount { get; init; }
+    public bool CanAssignTenantWide { get; init; }
+    public bool CanManageOwners { get; init; }
+    public Guid? BranchId { get; init; }
+    public IReadOnlyList<Guid> ExcludedPropertyIds { get; init; } = [];
     public int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);
     public bool HasPreviousPage => Page > 1;
     public bool HasNextPage => Page < TotalPages;
@@ -118,6 +123,8 @@ public sealed class GetStaffMembersQueryHandler : IRequestHandler<GetStaffMember
             effective = effective.Where(x => x.Role == request.StaffRole.Value);
         }
 
+        var canManageOwners = StaffAccess.CanManageOwners(_currentUserContext);
+        var accounts = await effective.Select(x => x.Member.UserId).Distinct().CountAsync(cancellationToken);
         var counts = await effective.GroupBy(x => x.Role)
             .Select(group => new { Role = group.Key, Count = group.Count() })
             .ToDictionaryAsync(x => x.Role, x => x.Count, cancellationToken);
@@ -149,6 +156,10 @@ public sealed class GetStaffMembersQueryHandler : IRequestHandler<GetStaffMember
                 StaffRole = s.Role,
                 StaffRoleName = s.Role.ToString(),
                 IsActive = s.Member.IsActive,
+                CanRestoreInheritance = canManageOwners && !s.Member.IsActive && s.Member.PropertyId.HasValue &&
+                    s.Member.UserId != _currentUserContext.UserId &&
+                    _context.TenantStaffMembers.Any(p => p.TenantId == s.Member.TenantId &&
+                        p.UserId == s.Member.UserId && p.PropertyId == null && p.IsActive),
                 CreatedAtUtc = s.Member.CreatedAtUtc
             });
 
@@ -170,6 +181,13 @@ public sealed class GetStaffMembersQueryHandler : IRequestHandler<GetStaffMember
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
-        return new StaffPageResult(items, counts.Values.Sum(), page, pageSize, roleCounts);
+        return new StaffPageResult(items, counts.Values.Sum(), page, pageSize, roleCounts)
+        {
+            AccountCount = accounts,
+            CanAssignTenantWide = _currentUserContext.IsTenantWide,
+            CanManageOwners = canManageOwners,
+            BranchId = _currentUserContext.IsTenantWide ? null : _currentUserContext.PropertyId,
+            ExcludedPropertyIds = _currentUserContext.ExcludedPropertyIds
+        };
     }
 }

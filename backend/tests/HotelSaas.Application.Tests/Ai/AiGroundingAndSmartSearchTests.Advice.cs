@@ -39,6 +39,11 @@ public sealed partial class AiGroundingAndSmartSearchTests
 
     [Theory]
     [InlineData("Chào bạn! 👋")]
+    [InlineData("Bạn là ai?")]
+    [InlineData("ban la ai vay")]
+    [InlineData("Chào, bạn là ai nhỉ?")]
+    [InlineData("Bạn tên gì?")]
+    [InlineData("Bạn làm được gì?")]
     [InlineData("XIN CHAO")]
     [InlineData("Hello LuxeStay!")]
     [InlineData("Cảm ơn bạn")]
@@ -54,6 +59,15 @@ public sealed partial class AiGroundingAndSmartSearchTests
         Assert.Empty(response.GroundingChunks);
         Assert.Empty(response.DestinationImages);
         Assert.Null(response.ExtractedFilters.ProvinceCode);
+    }
+
+    [Fact]
+    public async Task IdentityAnswersAreShortAndDoNotInterceptBookingQuestions()
+    {
+        var reply = await TravelChat().Handle(new("Bạn là ai?"), default);
+        Assert.Contains("trợ lý AI của LuxeStay", reply.Text);
+        Assert.False(DestinationAdvice.IsSmallTalk("Chào bạn, tìm phòng ở Đà Nẵng"));
+        Assert.False(DestinationAdvice.IsSmallTalk("Bạn là ai? Tôi muốn tìm phòng cho hai người."));
     }
 
     [Theory]

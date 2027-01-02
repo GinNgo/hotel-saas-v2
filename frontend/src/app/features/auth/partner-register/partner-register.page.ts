@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject, signal, computed, effect, untracked } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
@@ -801,6 +802,7 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
   readonly registeredTenantSlug = signal('');
   readonly selectedLatitude = signal<number | null>(null);
   readonly selectedLongitude = signal<number | null>(null);
+  private wardsSub?: Subscription;
   readonly selectedProvinceCodeSignal = signal<string>('');
   readonly provinces = signal<Province[]>([...BUNDLED_34_PROVINCES]);
   readonly provincesLoading = signal(false);
@@ -992,6 +994,8 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
   onProvinceChange(code?: string): void {
     const provinceCode = code !== undefined ? code : this.selectedProvinceCode;
     this.selectedProvinceCodeSignal.set(provinceCode || '');
+    this.wardsSub?.unsubscribe();
+    this.wardsLoading.set(false);
     this.registerForm.patchValue({ wardCode: '' });
     this.wards.set([]);
 
@@ -1002,9 +1006,9 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
 
     this.registerForm.get('wardCode')?.enable();
     this.wardsLoading.set(true);
-    this.locationService.getWards(provinceCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.wardsSub = this.locationService.getWards(provinceCode).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (list) => {
-        this.wards.set(list);
+        this.wards.set(list.filter(w => w.provinceCode === provinceCode));
         this.wardsLoading.set(false);
       },
       error: () => {

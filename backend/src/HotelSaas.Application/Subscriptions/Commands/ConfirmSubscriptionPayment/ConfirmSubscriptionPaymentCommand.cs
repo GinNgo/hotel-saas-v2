@@ -241,7 +241,8 @@ public sealed class ConfirmSubscriptionPaymentCommandHandler
         var unexpired = subscription.Status == SubscriptionStatus.Active && subscription.CurrentPeriodEndUtc > now;
 
         var renewal = unexpired && previousTier == targetTier && subscription.PricePerCycle > 0m;
-        var periodEnd = (renewal ? subscription.CurrentPeriodEndUtc : now).AddMonths(billingCycle.Months());
+        var previousEnd = subscription.CurrentPeriodEndUtc;
+        var periodEnd = (renewal ? previousEnd : now).AddMonths(billingCycle.Months());
 
         payment.Status = PaymentStatus.Completed;
         payment.PaidAtUtc = now;
@@ -251,7 +252,7 @@ public sealed class ConfirmSubscriptionPaymentCommandHandler
         subscription.BillingCycle = billingCycle;
         subscription.Status = SubscriptionStatus.Active;
         subscription.PricePerCycle = payment.Amount;
-        if (!renewal) subscription.CurrentPeriodStartUtc = now;
+        if (!renewal || subscription.CurrentPeriodStartUtc == default) subscription.CurrentPeriodStartUtc = now;
         subscription.CurrentPeriodEndUtc = periodEnd;
         subscription.TrialEndsAtUtc = null;
         subscription.CancelledAtUtc = null;
@@ -279,11 +280,13 @@ public sealed class ConfirmSubscriptionPaymentCommandHandler
                 Action = AuditActions.Upgrade,
                 EntityName = "SubscriptionUpgrade",
                 EntityId = subscription.Id,
-                OldValues = JsonSerializer.Serialize(new { Tier = previousTier.ToString() }),
+                OldValues = JsonSerializer.Serialize(new { Tier = previousTier.ToString(), PeriodEnd = previousEnd }),
                 NewValues = JsonSerializer.Serialize(new
                 {
                     Tier = targetTier.ToString(),
                     BillingCycle = billingCycle.ToString(),
+                    PeriodEnd = subscription.CurrentPeriodEndUtc,
+                    Extended = renewal,
                     PaymentId = payment.Id,
                     Amount = payment.Amount,
                     GatewayTransactionNo = externalTxnNo
@@ -367,7 +370,7 @@ public sealed class ProcessSubscriptionVnpayIpnCommandHandler
 
         await using var tx = await ConfirmSubscriptionPaymentCommandHandler.BeginConfirmationAsync(_context, payment, cancellationToken);
         payment = await ConfirmSubscriptionPaymentCommandHandler.LoadPaymentAsync(_context, payment, cancellationToken);
-        if (payment.Status == PaymentStatus.Completed)
+        if (payment.Status != PaymentStatus.Pending)
         {
             return new VnpayIpnResponseDto("02", "Order already confirmed");
         }

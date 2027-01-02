@@ -51,7 +51,7 @@ Toàn bộ các nhóm chức năng dưới đây đã được hiện thực tro
 | **`FG-02`** | Xác thực Gói A (đăng nhập hợp nhất Email/Username/SĐT, `rememberMe`, Google GIS, khôi phục mật khẩu Email + Firebase SMS OTP, Dual-Verification) | Đã hoàn thành (`[Implemented]`) |
 | **`FG-03`** | Phân quyền Bitmask RBAC 3 tầng (`19` chức năng x `7` hành động) và ủy quyền hỗ trợ kỹ thuật Zero-Trust (`D24` `SupportAccessGrant`) | Đã hoàn thành (`[Implemented]`) |
 | **`FG-04`** | Quản lý danh mục hạng phòng, phòng vật lý, bảng giá thuê giờ / qua đêm có lịch sử kiểm toán và chính sách phụ thu | Đã hoàn thành (`[Implemented]`) |
-| **`FG-05`** | Cổng khám phá B2C theo danh mục 34 tỉnh/thành & 10.060 xã/phường 2 cấp, bản đồ Leaflet/OpenStreetMap và bộ lọc thời gian thực | Đã hoàn thành (`[Implemented]`) |
+| **`FG-05`** | Cổng khám phá B2C theo danh mục hai cấp gồm 34 tỉnh/thành và 3.321 đơn vị cấp xã, bản đồ Leaflet/OpenStreetMap và bộ lọc thời gian thực | Đã hoàn thành (`[Implemented]`) |
 | **`FG-06`** | Báo giá 5 phút, giữ phòng trực tuyến **15 phút** (xác thực OTP `RES-Q366VG` `***9786` hoặc thẻ khách đã đăng nhập / đặt hộ) và quét thu hồi giữ chỗ quá hạn | Đã hoàn thành (`[Implemented]`) |
 | **`FG-07`** | Nghiệp vụ quầy Lễ tân: đặt phòng nội bộ / Walk-in, Check-in, Check-out, kiểm soát đệm dọn phòng tối thiểu **30 phút** | Đã hoàn thành (`[Implemented]`) |
 | **`FG-08`** | Điều phối Buồng phòng thời gian thực (`Dirty -> Cleaning -> Clean`, tự nhận việc trên di động `375x812`) qua SignalR `NotificationHub` | Đã hoàn thành (`[Implemented]`) |

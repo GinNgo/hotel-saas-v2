@@ -52,7 +52,10 @@ export async function prepareHousekeeping(page: Page) {
   const forbidden: string[] = [];
   forbiddenRequests.set(page, forbidden);
   page.on('response', (response: Response) => {
-    if (response.status() === 403) forbidden.push(new URL(response.url()).pathname);
+    const parsed = new URL(response.url());
+    if (response.status() === 403 && parsed.pathname.startsWith('/api/')) {
+      forbidden.push(parsed.pathname);
+    }
   });
   const board = page.locator('app-housekeeping');
   const owner = process.env['E2E_OWNER_OPERATIONS'] === 'true';

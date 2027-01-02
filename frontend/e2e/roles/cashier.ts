@@ -199,6 +199,7 @@ export async function cashierShift(
     await expect(row.getByRole('cell')).toHaveText([
       shift.shiftCode,
       shift.cashierName,
+      /^\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}$/,
       'Đã đóng',
       vnd(expected),
       vnd(expected),

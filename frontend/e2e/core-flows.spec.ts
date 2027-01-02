@@ -231,9 +231,14 @@ test('06 walk-in reservation UI form creation, check-in and check-out', async ({
     | { roomNumber: string; isAvailable: boolean; housekeepingStatus?: string | number }[]
     | { data?: { roomNumber: string; isAvailable: boolean; housekeepingStatus?: string | number }[] };
   const availList = Array.isArray(availBody) ? availBody : (availBody.data ?? []);
-  const cleanAvail = availList.find(
-    a => a.isAvailable && (a.housekeepingStatus === 'Clean' || a.housekeepingStatus === 0)
-  );
+  const dedicatedRoleRoom = process.env['E2E_ROOM_NUMBER']?.trim();
+  const cleanAvail =
+    availList.find(
+      a => a.isAvailable && (a.housekeepingStatus === 'Clean' || a.housekeepingStatus === 0) && a.roomNumber !== dedicatedRoleRoom
+    ) ??
+    availList.find(
+      a => a.isAvailable && (a.housekeepingStatus === 'Clean' || a.housekeepingStatus === 0)
+    );
   const availableRoomBtn = cleanAvail
     ? dialog.locator('button:not([disabled])').filter({ hasText: new RegExp(`^Phòng\\s+${cleanAvail.roomNumber}\\b`) }).first()
     : dialog.locator('button:not([disabled])').filter({ hasText: /^Phòng\s+/ }).first();
@@ -254,7 +259,7 @@ test('06 walk-in reservation UI form creation, check-in and check-out', async ({
   const code = raw.data?.confirmationCode ?? raw.confirmationCode;
   expect(code).toBeTruthy();
   await page.goto('/reservations');
-  await page.getByPlaceholder('Mã đơn, tên khách, SĐT, số phòng...').fill(code!);
+  await page.locator('#reservationSearchInput').fill(code!);
   const row = page.locator('tr', { hasText: code! }).first();
   await expect(row).toBeVisible();
   await row.getByRole('button', { name: /Nhận phòng/i }).first().click();

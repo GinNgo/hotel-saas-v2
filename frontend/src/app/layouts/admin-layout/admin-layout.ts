@@ -1,3 +1,4 @@
+import { tenantPageGroups } from '../../tenant-pages';
 import { isCatalogManager, ROOM_GRID_READ_PERMISSIONS } from '../../core/guards/permission.guard';
 import {
   afterNextRender,
@@ -148,11 +149,11 @@ import { UserMembershipDto } from '../../core/models/auth.model';
         <!-- Navigation Menu -->
         <nav [attr.aria-label]="'nav.adminMenuLabel' | t" class="flex-1 px-3 py-4 space-y-4 overflow-y-auto overscroll-contain">
           @if (!isSuperAdmin()) {
-            <!-- Nhóm 1: Vận hành hằng ngày (Tenant PMS) -->
-            <div class="space-y-1">
-              <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{{ 'nav.groupDailyOps' | t }}</div>
-
-              <a
+            @for (group of visibleTenantGroups(); track group.label; let first = $first) {
+              <div class="space-y-1">
+                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{{ group.label | t }}</div>
+                @if (first) {
+                  <a
                 routerLink="/dashboard"
                 routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
                 [routerLinkActiveOptions]="{ exact: true }"
@@ -162,245 +163,21 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 <i class="pi pi-home text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
                 <span>{{ 'nav.dashboard' | t }}</span>
               </a>
-
-              @if (hasReservationsPermission()) {
-                <a
-                  routerLink="/reservations"
+                }
+                @for (page of group.pages; track page.path) {
+                  <a
+                  [routerLink]="'/' + page.path"
                   routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
                   (click)="onNavItemClick()"
                   class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                 >
-                  <i class="pi pi-calendar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>{{ 'nav.reservations' | t }}</span>
+                  <i [class]="'pi text-base ' + page.icon" aria-hidden="true"></i>
+                  <span>{{ page.label | t }}</span>
                 </a>
-              }
-
-              @if (hasRoomsPermission()) {
-                <a
-                  routerLink="/rooms"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-th-large text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>{{ 'nav.rooms' | t }}</span>
-                </a>
-              }
-
-              @if (hasHousekeepingPermission()) {
-                <a
-                  routerLink="/housekeeping"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-sparkles text-base text-amber-600 dark:text-amber-400" aria-hidden="true"></i>
-                  <span>{{ 'nav.housekeeping' | t }}</span>
-                </a>
-              }
-
-              @if (hasPaymentsPermission()) {
-                <a
-                  routerLink="/payments"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-wallet text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>{{ 'nav.payments' | t }}</span>
-                </a>
-              }
-            </div>
-
-            <!-- Nhóm 2: Thiết lập cơ sở -->
-            @if (hasPropertiesPermission() || hasRoomTypesPermission() || hasServiceCatalogPermission()) {
-              <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
-                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{{ 'nav.groupPropertySetup' | t }}</div>
-
-                @if (hasPropertiesPermission()) {
-                  <a
-                    routerLink="/properties"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-building text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.properties' | t }}</span>
-                    @if (authService.isTenantWide && !authService.activePropertyId()) {
-                      <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">{{ chainLabel() }}</span>
-                    }
-                  </a>
-                }
-
-                @if (hasRoomTypesPermission()) {
-                  <a
-                    routerLink="/room-types"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-tags text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.roomTypes' | t }}</span>
-                  </a>
-                }
-
-                @if (hasRoomTypesPermission()) {
-                  <a
-                    routerLink="/rates"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-dollar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.rates' | t }}</span>
-                  </a>
-                }
-
-                @if (hasServiceCatalogPermission()) {
-                  <a
-                    routerLink="/service-catalog"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-box text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.serviceCatalog' | t }}</span>
-                  </a>
-                }
-
-                @if (hasPropertiesPermission()) {
-                  <a
-                    routerLink="/policies"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-sliders-h text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.policies' | t }}</span>
-                  </a>
-                }
-              </div>
-            }
-
-            <!-- Nhóm 3: Kinh doanh & Khách hàng -->
-            @if (hasGuestsPermission() || hasPromotionsPermission() || hasReviewsPermission() || hasReportsPermission()) {
-              <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
-                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{{ 'nav.groupSalesGuests' | t }}</div>
-
-                @if (hasGuestsPermission()) {
-                  <a
-                    routerLink="/guests"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-id-card text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.guests' | t }}</span>
-                  </a>
-                }
-
-                @if (hasPromotionsPermission()) {
-                  <a
-                    routerLink="/promotions"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-ticket text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.promotions' | t }}</span>
-                  </a>
-                }
-
-                @if (hasReviewsPermission()) {
-                  <a
-                    routerLink="/reviews"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-star text-base text-amber-500" aria-hidden="true"></i>
-                    <span>{{ 'nav.reviews' | t }}</span>
-                  </a>
-                }
-
-                @if (hasReportsPermission()) {
-                  <a
-                    routerLink="/reports"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-chart-bar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.reports' | t }}</span>
-                  </a>
-                }
-              </div>
-            }
-
-            <!-- Nhóm 4: Quản trị & Bảo mật -->
-            @if (hasStaffPermission() || hasRolesPermission() || hasSubscriptionsPermission() || hasAuditLogsPermission()) {
-              <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
-                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{{ 'nav.groupAdminSecurity' | t }}</div>
-
-                @if (hasStaffPermission()) {
-                  <a
-                    routerLink="/staff"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-users text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.staff' | t }}</span>
-                  </a>
-                } @else if (hasRolesPermission()) {
-                  <a
-                    routerLink="/roles"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    ariaCurrentWhenActive="page"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-users text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.roles' | t }}</span>
-                  </a>
-                }
-
-                @if (hasSubscriptionsPermission()) {
-                  <a
-                    routerLink="/subscriptions"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-box text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.subscriptions' | t }}</span>
-                  </a>
-                  <a
-                    routerLink="/support-grants"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-key text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.supportGrants' | t }}</span>
-                  </a>
-                }
-
-                @if (hasAuditLogsPermission()) {
-                  <a
-                    routerLink="/audit-logs"
-                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                    (click)="onNavItemClick()"
-                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                  >
-                    <i class="pi pi-history text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>{{ 'nav.auditLogs' | t }}</span>
-                  </a>
                 }
               </div>
             }
           }
-
           @if (experience.support()) {
             <a routerLink="/support-inbox"
               routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
@@ -709,94 +486,22 @@ export class AdminLayoutComponent {
   });
   readonly isSuperAdmin = computed(() => this.currentUser()?.globalRole === 'SuperAdmin');
 
-  /**
-   * Supplies the decision for both property and policy links, whose routes require PROPERTIES:1.
-   * @returns Whether the active token grants property read access.
-   */
-  readonly hasPropertiesPermission = computed(() => this.hasSidebarReadPermission('PROPERTIES'));
-
-  /**
-   * Mirrors the read requirements on the rooms route.
-   * @returns Whether the active token grants room read access.
-   */
-  readonly hasRoomsPermission = computed(() => ROOM_GRID_READ_PERMISSIONS.every(code => this.hasSidebarReadPermission(code)));
-
-  /**
-   * Supplies the shared ROOM_TYPES:1 decision for the room types and rates routes.
-   * @returns Whether the active token grants room type read access.
-   */
-  readonly hasServiceCatalogPermission = computed(() =>
-    this.hasSidebarReadPermission('RESERVATIONS') && this.authService.hasPermission('PROPERTIES', 4) &&
-    isCatalogManager(this.authService.activeStaffRole)
-  );
-
-  readonly hasRoomTypesPermission = computed(() => this.hasSidebarReadPermission('ROOM_TYPES'));
-
-  /**
-   * Applies the housekeeping route's dedicated permission to avoid showing it to rooms-only staff.
-   * @returns Whether the active token grants HOUSEKEEPING:1.
-   */
-  readonly hasHousekeepingPermission = computed(() => this.hasSidebarReadPermission('HOUSEKEEPING'));
-
-  /**
-   * Mirrors the RESERVATIONS:1 requirement on the reservations route.
-   * @returns Whether the active token grants reservation read access.
-   */
-  readonly hasReservationsPermission = computed(() => this.hasSidebarReadPermission('RESERVATIONS'));
-
-  /**
-   * Mirrors the PAYMENTS:1 requirement on the cashier route.
-   * @returns Whether the active token grants payment read access.
-   */
-  readonly hasPaymentsPermission = computed(() => this.hasSidebarReadPermission('PAYMENTS'));
-
-  /**
-   * Mirrors the GUESTS:1 requirement on the guest management route.
-   * @returns Whether the active token grants guest read access.
-   */
-  readonly hasGuestsPermission = computed(() => this.hasSidebarReadPermission('GUESTS'));
-
-  /**
-   * Mirrors the REPORTS:1 requirement on the reporting route.
-   * @returns Whether the active token grants report read access.
-   */
-  readonly hasReportsPermission = computed(() => this.hasSidebarReadPermission('REPORTS'));
-
-  /**
-   * Supplies the SUBSCRIPTIONS:1 decision shared by subscriptions and delegated support.
-   * @returns Whether the active token grants subscription read access.
-   */
-  readonly hasSubscriptionsPermission = computed(() => this.hasSidebarReadPermission('SUBSCRIPTIONS'));
-
-  /**
-   * Mirrors the PROMOTIONS:1 requirement on the promotions route.
-   * @returns Whether the active token grants promotion read access.
-   */
-  readonly hasPromotionsPermission = computed(() => this.hasSidebarReadPermission('PROMOTIONS'));
-
-  /**
-   * Mirrors the REVIEWS:1 requirement on the reviews route.
-   * @returns Whether the active token grants review read access.
-   */
-  readonly hasReviewsPermission = computed(() => this.hasSidebarReadPermission('REVIEWS'));
-
-  /**
-   * Uses STAFF:1 to restrict staff navigation to the active context's grant.
-   * @returns Whether the active token grants staff read access.
-   */
-  readonly hasStaffPermission = computed(() => this.hasSidebarReadPermission('STAFF'));
-
-  /**
-   * Uses ROLES:1 to provide a direct role management entry for users without access to Staff.
-   * @returns Whether the active token grants role read access.
-   */
-  readonly hasRolesPermission = computed(() => this.hasSidebarReadPermission('ROLES'));
-
-  /**
-   * Mirrors the dedicated grant required by the tenant audit route and its list/detail API.
-   * @returns Whether the active token grants AUDIT_LOGS:1.
-   */
-  readonly hasAuditLogsPermission = computed(() => this.hasSidebarReadPermission('AUDIT_LOGS'));
+  /** Track both context replacement and token updates through AuthService.hasPermission. */
+  protected readonly visibleTenantGroups = computed(() => {
+    this.authService.activePropertyId();
+    this.authService.activeRoleName();
+    return tenantPageGroups.map(group => ({
+      label: group.label,
+      pages: group.pages.filter(page => {
+        if (!this.currentUser() || !this.authService.hasPermission(page.permission, page.action)) return false;
+        if (page.hideWhenGranted && this.hasSidebarReadPermission(page.hideWhenGranted)) return false;
+        if (page.catalog && (!isCatalogManager(this.authService.activeStaffRole) ||
+            !this.hasSidebarReadPermission('RESERVATIONS'))) return false;
+        return page.permission !== 'ROOMS' ||
+          ROOM_GRID_READ_PERMISSIONS.every(code => this.hasSidebarReadPermission(code));
+      }),
+    })).filter((group, index) => index === 0 || group.pages.length > 0);
+  });
 
   isMobileSidebarOpen = signal(false);
   showBranchDialog = signal(false);

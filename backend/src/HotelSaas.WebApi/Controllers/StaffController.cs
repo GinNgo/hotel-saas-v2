@@ -188,6 +188,18 @@ public sealed class StaffController : ControllerBase
     }
 
     /// <summary>
+    /// Khôi phục quyền toàn chuỗi tại chi nhánh có phân công đã khóa.
+    /// </summary>
+    [HttpPost("{id:guid}/restore-inheritance")]
+    [RequirePermission("STAFF", PermissionAction.Delete)]
+    [RequirePermission("STAFF", PermissionAction.Update)]
+    public async Task<IActionResult> RestoreInheritance(Guid id, CancellationToken cancellationToken)
+    {
+        await _mediator.Send(new DeleteStaffMemberCommand(id, RestoreInheritance: true), cancellationToken);
+        return Ok(ApiResponse.Ok(true, "Đã khôi phục quyền kế thừa từ toàn chuỗi."));
+    }
+
+    /// <summary>
     /// Xóa hoặc thu hồi phân công nhân sự khỏi tổ chức lưu trú.
     /// </summary>
     [HttpDelete("{id:guid}")]

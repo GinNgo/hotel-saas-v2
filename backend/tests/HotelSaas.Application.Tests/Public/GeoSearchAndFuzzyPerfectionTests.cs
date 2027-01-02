@@ -394,7 +394,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
     }
 
     [Fact]
-    public void LocationLookupService_LoadsExact34Provinces_And13DacKhu_WithoutThiTran()
+    public void LocationLookupService_LoadsTwoLevelNationalDirectory()
     {
         var provinces = LocationService.GetProvinces();
         Assert.Equal(34, provinces.Count);
@@ -411,11 +411,23 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             .SelectMany(p => LocationService.GetWardsByProvince(p.Code))
             .ToList();
 
-        Assert.NotEmpty(allWards);
-        Assert.DoesNotContain(allWards, w => string.Equals(w.Type, "thị trấn", StringComparison.OrdinalIgnoreCase));
-
-        // Preserve "Phường Hàng Bạc" under "01"
-        Assert.Contains(allWards, w => w.ProvinceCode == "01" && w.Code == "61" && w.Name == "Phường Hàng Bạc");
+        // Cục Thống kê, 02/01/2027. The previous file grouped pre-merger wards by new province.
+        Assert.Equal(3321, allWards.Count);
+        Assert.Equal(2599, allWards.Count(w => w.Type == "xã"));
+        Assert.Equal(709, allWards.Count(w => w.Type == "phường"));
+        Assert.Distinct(allWards.Select(w => w.Code));
+        Assert.Distinct(allWards.Select(w => (w.ProvinceCode, w.Name)));
+        Assert.All(allWards, w =>
+        {
+            Assert.Matches("^[0-9]{5}$", w.Code);
+            Assert.Equal(LocationService.GetProvinceByCode(w.ProvinceCode)?.Name, w.ProvinceName);
+            Assert.Equal(w, LocationService.GetWardByCode(w.ProvinceCode, w.Code));
+        });
+        Assert.Equal("Thành phố Quảng Ninh", LocationService.GetProvinceByCode("22")?.Name);
+        Assert.Equal("Thành phố Bắc Ninh", LocationService.GetProvinceByCode("24")?.Name);
+        Assert.Equal("Thành phố Đồng Nai", LocationService.GetProvinceByCode("75")?.Name);
+        Assert.Equal("Phường Bố Hạ", LocationService.GetWardByCode("24", "07294")?.Name);
+        Assert.Equal("Phường Long Thành", LocationService.GetWardByCode("75", "26368")?.Name);
 
         // Exact 13 official Đặc khu under their exact parent provinces
         var dacKhu = allWards
@@ -444,6 +456,20 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
         {
             Assert.Contains(dacKhu, dk => dk.ProvinceCode == provCode && dk.Name == name);
         }
+    }
+
+    [Fact]
+    public void LocationLookupService_HoChiMinhCity_OnlyListsCurrentWardsForThatCity()
+    {
+        var wards = LocationService.GetWardsByProvince("79");
+        Assert.Equal(168, wards.Count);
+        Assert.DoesNotContain(wards, w => w.Name == "Phường 4" || w.Name == "Phường 11");
+        Assert.Equal("Phường Sài Gòn", LocationService.GetWardByCode("79", "26740")?.Name);
+        Assert.Equal("Phường Bến Thành", LocationService.GetWardByCode("79", "26743")?.Name);
+        Assert.Equal("Phường Vũng Tàu", LocationService.GetWardByCode("79", "26506")?.Name);
+        Assert.Equal("Đặc khu Côn Đảo", LocationService.GetWardByCode("79", "26732")?.Name);
+        Assert.False(LocationService.IsValidWard("01", "26740"));
+        Assert.False(LocationService.IsValidWard("79", "00070"));
     }
 
     [Theory]
@@ -499,8 +525,10 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
     [Fact]
     public void LocationLookupService_LegacyCodeQueries_ResolveWardsZonesAndLandmarks()
     {
-        Assert.True(LocationService.IsValidWard("1", "61"));
-        Assert.Equal("Phường Hàng Bạc", LocationService.GetWardByCode("1", "61")?.Name);
+        Assert.True(LocationService.IsValidWard("1", "70"));
+        Assert.Equal("Phường Hoàn Kiếm", LocationService.GetWardByCode("1", "70")?.Name);
+        Assert.Equal("00070", LocationService.GetWardByCode("01", "00070")?.Code);
+        Assert.False(LocationService.IsValidWard("01", "61"));
 
         var hcmZonesFrom77 = LocationService.GetTouristZones("77");
         Assert.Contains(hcmZonesFrom77, z => z.Slug == "vung-tau" && z.ProvinceCode == "79");

@@ -20,7 +20,7 @@ export interface LocationGeoCoordinates {
 
 /**
  * Danh mục chuẩn 34 Tỉnh / Thành phố trực thuộc Trung ương của Việt Nam
- * Theo Nghị quyết / Quyết định số 19/2025/QĐ-TTg (mô hình chính quyền 2 cấp).
+ * Theo danh mục của Cục Thống kê ngày 02/01/2027 (mô hình chính quyền 2 cấp).
  */
 export const VIETNAM_34_ADMIN_PROVINCES: readonly Province[] = [
   { code: '01', name: 'Thành phố Hà Nội', type: 'thành phố trung ương' },
@@ -32,8 +32,8 @@ export const VIETNAM_34_ADMIN_PROVINCES: readonly Province[] = [
   { code: '15', name: 'Tỉnh Lào Cai', type: 'tỉnh' },
   { code: '19', name: 'Tỉnh Thái Nguyên', type: 'tỉnh' },
   { code: '20', name: 'Tỉnh Lạng Sơn', type: 'tỉnh' },
-  { code: '22', name: 'Tỉnh Quảng Ninh', type: 'tỉnh' },
-  { code: '24', name: 'Tỉnh Bắc Ninh', type: 'tỉnh' },
+  { code: '22', name: 'Thành phố Quảng Ninh', type: 'thành phố trung ương' },
+  { code: '24', name: 'Thành phố Bắc Ninh', type: 'thành phố trung ương' },
   { code: '25', name: 'Tỉnh Phú Thọ', type: 'tỉnh' },
   { code: '31', name: 'Thành phố Hải Phòng', type: 'thành phố trung ương' },
   { code: '33', name: 'Tỉnh Hưng Yên', type: 'tỉnh' },
@@ -49,7 +49,7 @@ export const VIETNAM_34_ADMIN_PROVINCES: readonly Province[] = [
   { code: '56', name: 'Tỉnh Khánh Hòa', type: 'tỉnh' },
   { code: '66', name: 'Tỉnh Đắk Lắk', type: 'tỉnh' },
   { code: '68', name: 'Tỉnh Lâm Đồng', type: 'tỉnh' },
-  { code: '75', name: 'Tỉnh Đồng Nai', type: 'tỉnh' },
+  { code: '75', name: 'Thành phố Đồng Nai', type: 'thành phố trung ương' },
   { code: '79', name: 'Thành phố Hồ Chí Minh', type: 'thành phố trung ương' },
   { code: '80', name: 'Tỉnh Tây Ninh', type: 'tỉnh' },
   { code: '82', name: 'Tỉnh Đồng Tháp', type: 'tỉnh' },

@@ -120,6 +120,9 @@ public sealed class GetPublicAvailabilityQueryHandler : IRequestHandler<GetPubli
 
             foreach (var room in roomsForType)
             {
+                if (ReservationTimeHelper.IsInTurnover(room.LastCheckOutAtUtc, effectiveStartUtc, bufferMinutes))
+                    continue;
+
                 var roomReservations = reservationsByRoom[room.Id];
                 bool isBlocked = false;
 

@@ -37,15 +37,48 @@ internal static class StaffAccess
             throw BranchForbidden();
     }
 
+    internal static bool CanManageOwners(ICurrentUserContext user) =>
+        user.IsTenantWide && user.StaffRole == StaffRole.Owner;
+
+    internal static void EnsureOwnerAccess(ICurrentUserContext user, StaffRole occupation)
+    {
+        if (occupation == StaffRole.Owner && !CanManageOwners(user))
+            throw new ForbiddenException("ERR_STAFF_OWNER", "Chỉ chủ chuỗi được quản lý phân công chủ cơ sở.");
+    }
+
+    internal static StaffRole EffectiveRole(TenantStaff member) =>
+        member.Role == null ? member.StaffRole : StaffRoleMapping.Resolve(member.Role, member.StaffRole);
+
+    internal static StaffRole ResolveAssignment(ICurrentUserContext user, AccessRole role, StaffRole occupation)
+    {
+        var resolved = StaffRoleMapping.Resolve(role, occupation);
+        if (!Enum.IsDefined(resolved) || (resolved == StaffRole.Owner && (!role.IsSystemRole || role.Code != "OWNER")))
+            throw new BadRequestException("ERR_STAFF_ROLE", "Chức vụ tùy chỉnh không được mang quyền chủ cơ sở.");
+        EnsureOwnerAccess(user, resolved);
+        return resolved;
+    }
+
+    internal static async Task<Property> RequireActiveBranchAsync(
+        IApplicationDbContext context, Guid tenantId, Guid branch, CancellationToken ct)
+    {
+        var property = await context.Properties.AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == branch && p.TenantId == tenantId, ct)
+            ?? throw new NotFoundException(nameof(Property), branch);
+        if (property.Status != PropertyStatus.Active)
+            throw new ConflictException("ERR_PROPERTY_INACTIVE", "Chi nhánh đã ngừng hoạt động.");
+        return property;
+    }
+
     internal static async Task<bool> IsLastOwnerAsync(
         IApplicationDbContext context, TenantStaff member, CancellationToken cancellationToken)
     {
-        var current = member.Role == null ? member.StaffRole : StaffRoleMapping.Resolve(member.Role, member.StaffRole);
+        var current = EffectiveRole(member);
         if (!member.IsActive || current != StaffRole.Owner) return false;
 
         return !await context.TenantStaffMembers.AnyAsync(s =>
             s.TenantId == member.TenantId && s.Id != member.Id && s.IsActive &&
-            (s.Role != null && s.Role.IsSystemRole ? s.Role.Code == "OWNER" : s.StaffRole == StaffRole.Owner),
+            (s.PropertyId == null || s.PropertyId == member.PropertyId) &&
+            (s.Role != null ? s.Role.IsSystemRole && s.Role.Code == "OWNER" : s.StaffRole == StaffRole.Owner),
             cancellationToken);
     }
 

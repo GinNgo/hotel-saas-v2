@@ -25,6 +25,7 @@ using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Rooms.Queries.GetRooms;
 using HotelSaas.Application.Staff.Commands.CreateStaffMember;
+using HotelSaas.Application.Staff.Commands.DeleteStaffMember;
 using HotelSaas.Domain.Common;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -912,6 +913,122 @@ public sealed class AuthStaffAndChainHqWave3Tests
         var unlinked = await unlinkHandler.Handle(new UnlinkSocialAccountCommand("Google"), CancellationToken.None);
         Assert.True(unlinked.Success);
         Assert.Empty(db.SocialIdentityList);
+    }
+
+    [Fact]
+    public async Task StaffAssignments_ScopeAndInheritance_RequireExplicitOwnerRestore()
+    {
+        var tenantId = Guid.NewGuid();
+        var tenant = new StubTenantService { TenantId = tenantId };
+        var db = new FakeWave3DbContext(tenant);
+        var branch = Guid.NewGuid();
+        var actor = new StubUserContext
+        {
+            TenantId = tenantId, StaffRole = StaffRole.Manager, IsTenantWide = false, PropertyId = branch
+        };
+        var person = Guid.NewGuid();
+        var hq = new TenantStaff
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, UserId = person, IsActive = true, StaffRole = StaffRole.Manager
+        };
+        var local = new TenantStaff
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, UserId = person, PropertyId = branch,
+            IsActive = true, StaffRole = StaffRole.Receptionist
+        };
+        db.TenantStaffList.AddRange(new[] { hq, local });
+        var remove = new DeleteStaffMemberCommandHandler(db, tenant, actor);
+        var list = new GetStaffMembersQueryHandler(db, tenant, actor);
+        var ct = CancellationToken.None;
+
+        var page = await list.Handle(new GetStaffMembersQuery(), ct);
+        Assert.Equal(branch, page.BranchId);
+        Assert.False(page.CanAssignTenantWide);
+        Assert.Equal(local.Id, Assert.Single(page.Items).Id);
+        await Assert.ThrowsAsync<NotFoundException>(() => remove.Handle(new DeleteStaffMemberCommand(hq.Id), ct));
+        await remove.Handle(new DeleteStaffMemberCommand(local.Id), ct);
+        Assert.Contains(local, db.TenantStaffList);
+        Assert.False(local.IsActive);
+        Assert.True(hq.IsActive);
+        var restore = new DeleteStaffMemberCommand(local.Id, RestoreInheritance: true);
+        await Assert.ThrowsAsync<ForbiddenException>(() => remove.Handle(restore, ct));
+
+        actor.IsTenantWide = true;
+        actor.PropertyId = null;
+        actor.StaffRole = StaffRole.Owner;
+        var first = await list.Handle(new GetStaffMembersQuery { PageSize = 1 }, ct);
+        await Assert.ThrowsAsync<ConflictException>(() => new UpdateStaffMemberCommandHandler(db, tenant, actor)
+            .Handle(new UpdateStaffMemberCommand { Id = local.Id, PropertyId = Guid.NewGuid() }, ct));
+        Assert.Single(first.Items);
+        Assert.Equal(2, first.TotalCount);
+        Assert.Equal(1, first.AccountCount);
+        Assert.Equal(1, first.RoleCounts.Receptionists);
+        Assert.Equal(1, first.RoleCounts.Managers);
+        var disabled = await list.Handle(new GetStaffMembersQuery { IsActive = false }, ct);
+        Assert.True(Assert.Single(disabled.Items).CanRestoreInheritance);
+        await remove.Handle(restore, ct);
+        Assert.Same(hq, Assert.Single(db.TenantStaffList));
+    }
+
+    [Fact]
+    public async Task StaffAssignments_RejectWrongScope_ProtectOwner_AndEnforceReactivationQuota()
+    {
+        var tenantId = Guid.NewGuid();
+        var tenant = new StubTenantService { TenantId = tenantId };
+        var db = new FakeWave3DbContext(tenant);
+        var branch = Guid.NewGuid();
+        db.PropertyList.Add(new Property { Id = branch, TenantId = tenantId, Status = PropertyStatus.Active });
+        var ownerRole = new AccessRole { Id = Guid.NewGuid(), Code = "OWNER", IsSystemRole = true };
+        var deskRole = new AccessRole { Id = Guid.NewGuid(), Code = "RECEPTIONIST", IsSystemRole = true };
+        var otherRole = new AccessRole { Id = Guid.NewGuid(), Code = "DESK", TenantId = Guid.NewGuid() };
+        db.AccessRoleList.AddRange(new[] { ownerRole, deskRole, otherRole });
+        var actor = new StubUserContext
+        {
+            TenantId = tenantId, StaffRole = StaffRole.Manager, IsTenantWide = false, PropertyId = branch
+        };
+        var owner = new TenantStaff
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, UserId = Guid.NewGuid(), RoleId = ownerRole.Id,
+            StaffRole = StaffRole.Owner, IsActive = true
+        };
+        var desk = new TenantStaff
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, UserId = Guid.NewGuid(), RoleId = deskRole.Id,
+            PropertyId = branch, StaffRole = StaffRole.Receptionist, IsActive = true
+        };
+        db.TenantStaffList.AddRange(new[] { owner, desk });
+        var guard = new StubQuotaGuard();
+        var edit = new UpdateStaffMemberCommandHandler(db, tenant, actor, guard);
+        var ct = CancellationToken.None;
+        var command = new UpdateStaffMemberCommand { Id = desk.Id };
+        await Assert.ThrowsAsync<ForbiddenException>(() => edit.Handle(command with { PropertyId = Guid.Empty }, ct));
+        await Assert.ThrowsAsync<ForbiddenException>(() => edit.Handle(command with { RoleId = ownerRole.Id }, ct));
+        await Assert.ThrowsAsync<NotFoundException>(() => edit.Handle(command with { RoleId = otherRole.Id }, ct));
+        var result = await edit.Handle(command with { RoleId = deskRole.Id, StaffRole = StaffRole.Owner, IsActive = false }, ct);
+        Assert.Equal(StaffRole.Receptionist, result.StaffRole);
+        Assert.Equal(branch, result.PropertyId);
+        guard.ThrowOnCreateStaff = true;
+        await Assert.ThrowsAsync<ForbiddenException>(() => edit.Handle(command with { IsActive = true }, ct));
+        Assert.False(desk.IsActive);
+        Assert.Equal(1, guard.StaffQuotaChecks);
+
+        actor.IsTenantWide = true;
+        var branchOwner = new TenantStaff
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, UserId = Guid.NewGuid(), RoleId = ownerRole.Id,
+            PropertyId = branch, StaffRole = StaffRole.Owner, IsActive = true
+        };
+        db.TenantStaffList.Add(branchOwner);
+        await Assert.ThrowsAsync<ForbiddenException>(() => edit.Handle(
+            new UpdateStaffMemberCommand { Id = branchOwner.Id, IsActive = false }, ct));
+        actor.StaffRole = StaffRole.Owner;
+        actor.PropertyId = null;
+        await Assert.ThrowsAsync<ConflictException>(() => edit.Handle(
+            new UpdateStaffMemberCommand { Id = owner.Id, IsActive = false }, ct));
+        await Assert.ThrowsAsync<ConflictException>(() => edit.Handle(
+            new UpdateStaffMemberCommand { Id = owner.Id, RoleId = deskRole.Id }, ct));
+        Assert.True(owner.IsActive);
+        Assert.Equal(StaffRole.Owner, owner.StaffRole);
     }
 
     [Fact]

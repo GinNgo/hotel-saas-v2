@@ -213,7 +213,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
           <div class="lg:col-span-5 min-w-0 relative overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-6 shadow-xs flex flex-col justify-between gap-5">
             <div class="space-y-3">
               <div class="flex items-center gap-3 flex-wrap">
-                <span class="px-3 py-1 rounded-lg text-sm font-bold bg-emerald-600 text-white shadow-2xs">
+                <span class="px-3 py-1 rounded-lg text-sm font-bold bg-emerald-700 text-white shadow-2xs">
                   {{ sub.tierName }}
                 </span>
                 <app-status-badge
@@ -231,7 +231,11 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                   </span>
                 </div>
                 <div class="text-xs text-slate-600 dark:text-slate-400 mt-1 tabular-nums">
-                  Hết hạn lúc <strong>{{ sub.currentPeriodEndUtc | businessDateTime }}</strong>
+                  @if (sub.currentPeriodEndUtc.startsWith('9999-12-31')) {
+                    Chưa có ngày hết hạn
+                  } @else {
+                    Hết hạn lúc <strong>{{ sub.currentPeriodEndUtc | businessDateTime }}</strong>
+                  }
                   (Tự động gia hạn: {{ sub.autoRenew ? 'Bật' : 'Tắt' }})
                 </div>
                 @if (subscriptionState().notice || quotaNotices().length) {
@@ -369,7 +373,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
               [class.dark:border-slate-700]="!plan.isPopular"
             >
               @if (plan.isPopular) {
-                <span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-600 text-white text-xs font-bold px-3 py-0.5 rounded-full">
+                <span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-emerald-700 text-white text-xs font-bold px-3 py-0.5 rounded-full">
                   {{ plan.badge || 'Phổ biến nhất' }}
                 </span>
               }
@@ -1002,7 +1006,7 @@ export class SubscriptionsPage implements OnInit {
 
   actionLabel(plan: SubscriptionPackageDto): string {
     const active = this.activeTier();
-    if (active === null) return 'Đăng ký';
+    if (active === null || !this.currentSub()?.pricePerCycle) return 'Đăng ký';
     return active === plan.tier ? 'Gia hạn' : 'Nâng cấp';
   }
 
@@ -1015,7 +1019,7 @@ export class SubscriptionsPage implements OnInit {
 
     const active = this.activeTier();
     const action = this.actionLabel(plan);
-    const policy = active === null ? 'Gói bắt đầu khi thanh toán thành công.'
+    const policy = active === null || !sub.pricePerCycle ? 'Gói bắt đầu khi thanh toán thành công.'
       : active === plan.tier ? 'Thời hạn mới được cộng tiếp từ ngày hết hạn hiện tại.'
       : 'Gói mới có hiệu lực ngay khi thanh toán. Bạn sẽ mất toàn bộ thời gian còn lại của gói hiện tại.';
     this.isUpgrading.set(true);

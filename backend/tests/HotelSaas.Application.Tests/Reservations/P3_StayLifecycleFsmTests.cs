@@ -9,6 +9,7 @@ using HotelSaas.Application.Reservations.Commands.CancelReservation;
 using HotelSaas.Application.Reservations.Commands.CheckInReservation;
 using HotelSaas.Application.Reservations.Commands.CheckOutReservation;
 using HotelSaas.Application.Reservations.DTOs;
+using HotelSaas.Application.Reservations.Queries.GetRoomAvailability;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using HotelSaas.Infrastructure.Persistence;
@@ -560,6 +561,27 @@ public sealed class P3_StayLifecycleFsmTests
 
                 Assert.NotNull(roomDb);
                 Assert.Equal(RoomStatus.Dirty, roomDb.Status);
+                Assert.NotNull(roomDb.LastCheckOutAtUtc);
+
+                // An early housekeeping completion must not erase the actual departure.
+                roomDb.Status = RoomStatus.Clean;
+                await verifyCtx.SaveChangesAsync();
+            }
+
+            await using (var availabilityCtx = CreateDbContext(connStr, testSchema, tenantSvc, propSvc))
+            {
+                var room = await availabilityCtx.Rooms.AsNoTracking().SingleAsync(r => r.Id == roomId);
+                var departure = Assert.IsType<DateTime>(room.LastCheckOutAtUtc);
+                var handler = new GetRoomAvailabilityQueryHandler(availabilityCtx, tenantSvc, userCtx, memberSvc, propSvc);
+                foreach (var offset in new[] { 29, 30 })
+                {
+                    var start = departure.AddMinutes(offset);
+                    var result = await handler.Handle(new GetRoomAvailabilityQuery(
+                        propId, RentalType.Hourly, start, start.AddHours(1), rtId), CancellationToken.None);
+                    var item = Assert.Single(result);
+                    Assert.Equal(roomId, item.RoomId);
+                    Assert.Equal(offset == 30, item.IsAvailable);
+                }
             }
         }
         finally

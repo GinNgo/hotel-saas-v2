@@ -54,6 +54,11 @@ public class Room : BaseEntity, IPropertyScopedEntity
     public RoomStatus Status { get; set; } = RoomStatus.Clean;
 
     /// <summary>
+    /// Actual departure of the last guest. Housekeeping and later edits must not restart the buffer.
+    /// </summary>
+    public DateTime? LastCheckOutAtUtc { get; set; }
+
+    /// <summary>
     /// Optional internal notes about the room (e.g., maintenance history).
     /// </summary>
     public string? Notes { get; set; }

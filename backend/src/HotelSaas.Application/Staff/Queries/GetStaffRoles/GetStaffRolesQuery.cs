@@ -14,13 +14,16 @@ public sealed class GetStaffRolesQueryHandler : IRequestHandler<GetStaffRolesQue
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentTenantService _currentTenantService;
+    private readonly ICurrentUserContext _user;
 
     public GetStaffRolesQueryHandler(
         IApplicationDbContext context,
-        ICurrentTenantService currentTenantService)
+        ICurrentTenantService currentTenantService,
+        ICurrentUserContext user)
     {
         _context = context;
         _currentTenantService = currentTenantService;
+        _user = user;
     }
 
     public async Task<IReadOnlyList<AccessRoleDto>> Handle(
@@ -29,9 +32,10 @@ public sealed class GetStaffRolesQueryHandler : IRequestHandler<GetStaffRolesQue
     {
         var tenantId = StaffAccess.RequireTenant(_currentTenantService);
 
+        var canAssignOwner = StaffAccess.CanManageOwners(_user);
         var roles = await _context.AccessRoles
             .AsNoTracking()
-            .Where(r => r.Code != "SUPER_ADMIN" &&
+            .Where(r => r.Code != "SUPER_ADMIN" && (canAssignOwner || r.Code != "OWNER") &&
                 ((r.IsSystemRole && r.TenantId == null) || r.TenantId == tenantId))
             .OrderBy(r => r.IsSystemRole ? 0 : 1)
             .ThenBy(r => r.Name)

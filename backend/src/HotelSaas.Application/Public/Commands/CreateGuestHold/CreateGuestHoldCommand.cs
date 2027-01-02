@@ -363,6 +363,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
         // 4. Find physical rooms for room type ordered by floor and room number
         var rooms = await _context.Rooms
             .IgnoreQueryFilters()
+            .AsNoTracking()
             .Where(r => r.PropertyId == property.Id && r.TenantId == property.TenantId && r.RoomTypeId == roomType.Id && r.IsActive && r.Status != RoomStatus.OutOfService)
             .OrderBy(r => r.Floor)
             .ThenBy(r => r.RoomNumber)
@@ -395,6 +396,9 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
 
         foreach (var candidate in rooms)
         {
+            if (ReservationTimeHelper.IsInTurnover(candidate.LastCheckOutAtUtc, effectiveStartUtc, bufferMinutes))
+                continue;
+
             var roomRes = reservationsByRoom[candidate.Id];
             bool hasConflict = false;
 
@@ -419,9 +423,11 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
                 await _context.LockRoomRowAsync(candidate.Id, property.TenantId, property.Id, cancellationToken);
 
                 // A room may have been withdrawn or a branch paused while waiting for its lock.
-                if (!await _context.Rooms.IgnoreQueryFilters().AsNoTracking().AnyAsync(r =>
+                var lockedRoom = await _context.Rooms.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(r =>
                         r.Id == candidate.Id && r.TenantId == property.TenantId && r.PropertyId == property.Id &&
-                        r.RoomTypeId == roomType.Id && r.IsActive && r.Status != RoomStatus.OutOfService, cancellationToken))
+                        r.RoomTypeId == roomType.Id && r.IsActive && r.Status != RoomStatus.OutOfService, cancellationToken);
+                if (lockedRoom == null || ReservationTimeHelper.IsInTurnover(
+                        lockedRoom.LastCheckOutAtUtc, effectiveStartUtc, bufferMinutes))
                     continue;
 
                 var current = await PublicInventory.ForSale(_context)
@@ -456,7 +462,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
 
                 if (!recheckConflict)
                 {
-                    assignedRoom = candidate;
+                    assignedRoom = lockedRoom;
                     break;
                 }
             }

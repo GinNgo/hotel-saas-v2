@@ -9,6 +9,8 @@ import { JSDOM } from 'jsdom';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
+import { tenantPages } from '../../tenant-pages';
+import { permissionGuard } from '../../core/guards/permission.guard';
 import { I18nService } from '../../core/i18n';
 import { authGuard } from '../../core/guards/auth.guard';
 import { UserMembershipDto } from '../../core/models/auth.model';
@@ -236,6 +238,32 @@ describe('Admin sidebar permission boundaries', () => {
   }
 
   /** @returns Nothing. Proves Owner access follows the active HQ token's read masks. */
+  it('registers every tenant page with its explicit grant and a guarded legacy destination', () => {
+    const canonical = routes.find(route => route.canActivate?.includes(authGuard))?.children;
+    const legacy = routes.find(route => route.path === 'admin')?.children;
+    expect(new Set(tenantPages.map(page => page.path)).size).toBe(tenantPages.length);
+    for (const page of tenantPages) {
+      expect(page.path).toMatch(/^[a-z][a-z0-9-]*$/);
+      expect(page.permission).toMatch(/^[A-Z][A-Z_0-9]*$/);
+      const route = canonical?.find(route => route.path === page.path);
+      expect(route?.canDeactivate).toEqual(page.canDeactivate);
+      expect(page.action).toBe(page.path === 'service-catalog' ? 4 : 1);
+      expect(route?.canActivate).toContain(permissionGuard);
+      expect(route?.data).toEqual({ permission: page.permission, action: page.action, ...(page.catalog ? { catalog: true } : {}) });
+      expect(legacy?.find(route => route.path === page.path)?.redirectTo).toBe('/' + page.path);
+    }
+  });
+
+  it('keeps new API codes and write-only grants out of the sidebar and guarded routes', async () => {
+    const fixture = renderMenu({
+      propertyId: 'branch-a',
+      permissions: '["NEW_MODULE:15","ROLES:2","ROOM_TYPES:4"]',
+    }, [membership('branch-a', 'Custom')]);
+    expectMenuLinks(fixture, ['/dashboard'], [...tenantPages.map(page => '/' + page.path), '/new-module']);
+    await expectRoute(fixture, '/roles', '/forbidden');
+    await expectRoute(fixture, '/rates', '/forbidden');
+  });
+
   it('renders Owner links from the tenant-wide token permissions', () => {
     const fixture = renderMenu({
       scope: 'TenantWide',

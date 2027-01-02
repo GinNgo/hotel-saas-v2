@@ -26,11 +26,12 @@ public sealed class GetAdminContractByIdQueryHandler : IRequestHandler<GetAdminC
     {
         AdminContractHelper.EnsureSuperAdmin(_currentUser);
 
+        var scopedTenant = _currentUser.TenantId;
         var contract = await _context.TenantContracts
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(c => c.Tenant)
-            .FirstOrDefaultAsync(c => c.Id == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(c => c.Id == request.Id && (!scopedTenant.HasValue || c.TenantId == scopedTenant), cancellationToken);
 
         if (contract == null)
         {

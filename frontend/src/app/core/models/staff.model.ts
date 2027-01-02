@@ -46,6 +46,7 @@ export interface StaffMemberDto {
   isActive: boolean;
   createdAtUtc: string;
   invitedViaEmail?: boolean;
+  canRestoreInheritance?: boolean;
 }
 
 export interface AccessRoleDto {

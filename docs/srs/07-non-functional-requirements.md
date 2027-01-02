@@ -84,7 +84,7 @@ Tài liệu này quy định **9 nhóm yêu cầu phi chức năng (`NFR-01` - `
 | :--- | :--- | :--- |
 | Ngôn ngữ giao diện hỗ trợ | Song ngữ **Tiếng Việt (`vi`)** và **Tiếng Anh (`en`)**, chuyển đổi tức thì không tải lại trang | `I18nService` xây dựng bằng Angular Signals + `TranslatePipe` (`22/22` bài test đối xứng khóa dịch) |
 | Chuẩn tiền tệ & Múi giờ kinh doanh (`D11`) | Duy nhất tiền tệ **`VND (₫)`** làm tròn `1 đồng`; múi giờ chuẩn **`Asia/Ho_Chi_Minh`** | `VndCurrencyPipe`, `BusinessDatePipe` và chuẩn hóa ngày nghiệp vụ tại Backend |
-| Địa giới hành chính & Tìm kiếm tiếng Việt | Hỗ trợ **34 Tỉnh/Thành** và **10.060 Xã/Phường** mô hình 2 cấp, tìm kiếm có dấu và không dấu | Bộ dữ liệu CSV nhúng trong `HotelSaas.Infrastructure` + chuẩn hóa bỏ dấu tiếng Việt |
+| Địa giới hành chính & Tìm kiếm tiếng Việt | Hỗ trợ tìm kiếm có dấu và không dấu trong danh mục hai cấp gồm **34 tỉnh/thành** và **3.321 đơn vị cấp xã** | Bộ dữ liệu CSV nhúng trong `HotelSaas.Infrastructure` + chuẩn hóa bỏ dấu tiếng Việt |
 
 ---
 

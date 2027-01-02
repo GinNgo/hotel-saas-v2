@@ -329,6 +329,18 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
     expect(component.filteredRooms()).toHaveLength(3);
   });
 
+  it('withholds a clean room from walk-in until turnover ends', () => {
+    fixture.detectChanges();
+    const room = { ...component.rooms()[0], isActive: true, status: RoomStatus.Clean,
+      turnoverEndsAtUtc: new Date(Date.now() + 60_000).toISOString() };
+    component.rooms.set([room]);
+    expect(component.isWaiting(room)).toBe(true);
+    expect(component.getRoomStatusLabel(room)).toContain('Chờ đến');
+    expect(component.cleanRoomsCount()).toBe(0);
+    expect(component.cleanRoomsList()).toEqual([]);
+    expect(component.isReady({ ...room, turnoverEndsAtUtc: new Date(Date.now() - 1).toISOString() })).toBe(true);
+  });
+
   it('filters the rack by status and allows clearing all filters after an empty search', () => {
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;

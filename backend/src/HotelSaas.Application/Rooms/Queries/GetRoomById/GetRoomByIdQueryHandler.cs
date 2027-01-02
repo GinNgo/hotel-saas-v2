@@ -1,5 +1,6 @@
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Rooms.DTOs;
+using HotelSaas.Application.Reservations.Services;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -27,6 +28,7 @@ public sealed class GetRoomByIdQueryHandler : IRequestHandler<GetRoomByIdQuery, 
         var room = await _context.Rooms
             .AsNoTracking()
             .Include(r => r.RoomType)
+            .Include(r => r.Property)
             .FirstOrDefaultAsync(r => r.Id == request.Id, cancellationToken);
 
         if (room is null)
@@ -46,6 +48,8 @@ public sealed class GetRoomByIdQueryHandler : IRequestHandler<GetRoomByIdQuery, 
             room.RoomType?.Name ?? string.Empty,
             room.RoomType?.Code ?? string.Empty,
             room.RoomType?.BasePrice ?? 0m,
-            room.CreatedAtUtc);
+            room.CreatedAtUtc,
+            TurnoverEndsAtUtc: ReservationTimeHelper.TurnoverEndsAtUtc(room.LastCheckOutAtUtc,
+                room.Property?.BufferMinutes ?? ReservationTimeHelper.MinimumTurnoverBufferMinutes));
     }
 }

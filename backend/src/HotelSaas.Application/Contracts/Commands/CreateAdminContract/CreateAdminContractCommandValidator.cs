@@ -24,9 +24,11 @@ public sealed class CreateAdminContractCommandValidator : AbstractValidator<Crea
             .When(x => x.ContractType != null);
 
         RuleFor(x => x.RepresentativeName)
+            .NotEmpty()
             .MaximumLength(200);
 
         RuleFor(x => x.RepresentativeEmail)
+            .NotEmpty().EmailAddress()
             .MaximumLength(256);
 
         RuleFor(x => x.RepresentativePhone)

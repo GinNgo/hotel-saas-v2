@@ -994,6 +994,9 @@ internal static class PublicPropertyMappingHelper
 
                     var hasAvailableRoom = eligibleRooms.Any(room =>
                     {
+                        if (ReservationTimeHelper.IsInTurnover(room.LastCheckOutAtUtc, reqStartUtc, bufferMinutes))
+                            return false;
+
                         var roomReservations = reservationsByRoom[room.Id];
                         foreach (var existing in roomReservations)
                         {
