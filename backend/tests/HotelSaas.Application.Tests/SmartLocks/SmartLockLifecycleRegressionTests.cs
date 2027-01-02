@@ -560,6 +560,35 @@ public sealed class SmartLockLifecycleRegressionTests
 
     #endregion
 
+    [Theory]
+    [InlineData("Phòng 101", "101", false)]
+    [InlineData("  PHONG   w10-104 ", "W10-104", true)]
+    public async Task GetReservations_ExplicitRoomSearch_OnlyReturnsTheMatchingRoomAndItsLock(
+        string search, string expectedNumber, bool hasLock)
+    {
+        var (db, tenantSvc, propSvc, userCtx, memberSvc, tenant, property, _, room101, room104, _) = CreateFixture();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        foreach (var room in new[] { room101, room104 })
+        {
+            db.ReservationList.Add(new Reservation
+            {
+                Id = Guid.NewGuid(), PropertyId = property.Id, TenantId = tenant.Id,
+                RoomId = room.Id, Room = room, CheckInDate = today, CheckOutDate = today.AddDays(1),
+                GuestPhone = "0900101000", ConfirmationCode = "RES-W10-104-" + room.RoomNumber
+            });
+        }
+
+        var handler = new GetReservationsQueryHandler(db, tenantSvc, userCtx, memberSvc, propSvc);
+        var result = await handler.Handle(new GetReservationsQuery(property.Id, Search: search), CancellationToken.None);
+        var item = Assert.Single(result.Items);
+        Assert.Equal(1, result.TotalCount);
+        Assert.Equal(expectedNumber, item.RoomNumber);
+        Assert.Equal(hasLock, item.HasSmartLock);
+
+        var general = await handler.Handle(new GetReservationsQuery(property.Id, Search: "101"), CancellationToken.None);
+        Assert.Equal(2, general.TotalCount);
+    }
+
     [Fact]
     public async Task CheckIn_And_WalkIn_WithoutSmartLockDevice_NeverGeneratePin_SetHasSmartLockFalse_AndWriteZeroAccessLogs()
     {

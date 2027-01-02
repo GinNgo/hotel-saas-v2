@@ -19,7 +19,7 @@ export interface VietnamProvinceDestination {
 }
 
 /**
- * Danh mục 34 Tỉnh / Thành phố trực thuộc Trung ương sau sáp nhập theo Quyết định 19/2025/QĐ-TTg
+ * Danh mục 34 Tỉnh / Thành phố trực thuộc Trung ương theo danh mục của Cục Thống kê ngày 02/01/2027
  * kèm điểm nhấn du lịch, khu vực nổi bật và đặc khu trực thuộc.
  */
 export const VIETNAM_34_PROVINCES: VietnamProvinceDestination[] = [
@@ -180,7 +180,7 @@ export const VIETNAM_34_PROVINCES: VietnamProvinceDestination[] = [
   {
     id: 'quangninh',
     code: '22',
-    name: 'Tỉnh Quảng Ninh',
+    name: 'Thành phố Quảng Ninh',
     shortName: 'Hạ Long, Vân Đồn & Cô Tô',
     region: 'north',
     regionName: 'Miền Bắc',
@@ -197,7 +197,7 @@ export const VIETNAM_34_PROVINCES: VietnamProvinceDestination[] = [
   {
     id: 'bacninh',
     code: '24',
-    name: 'Tỉnh Bắc Ninh',
+    name: 'Thành phố Bắc Ninh',
     shortName: 'Bắc Ninh',
     region: 'north',
     regionName: 'Miền Bắc',
@@ -475,7 +475,7 @@ export const VIETNAM_34_PROVINCES: VietnamProvinceDestination[] = [
   {
     id: 'dongnai',
     code: '75',
-    name: 'Tỉnh Đồng Nai',
+    name: 'Thành phố Đồng Nai',
     shortName: 'Đồng Nai',
     region: 'south',
     regionName: 'Miền Nam',

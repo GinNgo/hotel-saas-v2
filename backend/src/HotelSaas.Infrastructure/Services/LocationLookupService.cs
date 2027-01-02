@@ -151,7 +151,8 @@ public sealed class LocationLookupService : ILocationLookupService
             return null;
         }
 
-        var key = $"{canonicalCode}_{wardCode.Trim()}";
+        // Older clients sent numeric ward codes without the leading zeroes.
+        var key = $"{canonicalCode}_{wardCode.Trim().PadLeft(5, '0')}";
         return _wardsByCompositeKey.TryGetValue(key, out var ward)
             ? ward
             : null;
@@ -166,12 +167,8 @@ public sealed class LocationLookupService : ILocationLookupService
     }
 
     /// <inheritdoc />
-    public bool IsValidWard(string provinceCode, string wardCode)
-    {
-        var canonicalCode = ResolveCanonicalProvinceCode(provinceCode);
-        if (string.IsNullOrEmpty(canonicalCode) || string.IsNullOrWhiteSpace(wardCode)) return false;
-        return _wardsByCompositeKey.ContainsKey($"{canonicalCode}_{wardCode.Trim()}");
-    }
+    public bool IsValidWard(string provinceCode, string wardCode) =>
+        GetWardByCode(provinceCode, wardCode) is not null;
 
     private static bool ProvinceCodeMatches(string? a, string? b)
     {

@@ -133,12 +133,24 @@ public sealed class GetReservationsQueryHandler : IRequestHandler<GetReservation
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var search = request.Search.Trim().ToLowerInvariant();
-            var namePattern = ListQuery.NamePattern(search);
-            query = query.Where(r =>
-                (r.GuestName.ToLower().Contains(search) || (namePattern != null && Regex.IsMatch(r.GuestName.ToLower(), namePattern))) ||
-                (r.GuestPhone != null && r.GuestPhone.ToLower().Contains(search)) ||
-                r.ConfirmationCode.ToLower().Contains(search) ||
-                (r.Room != null && r.Room.RoomNumber.ToLower().Contains(search)));
+            // An explicit room number must not match digits in a phone or confirmation code.
+            var roomNumber = search.StartsWith("phòng ", StringComparison.Ordinal) ||
+                             search.StartsWith("phong ", StringComparison.Ordinal)
+                ? search[6..].TrimStart()
+                : string.Empty;
+            if (roomNumber.Any(char.IsDigit))
+            {
+                query = query.Where(r => r.Room != null && r.Room.RoomNumber.ToLower() == roomNumber);
+            }
+            else
+            {
+                var namePattern = ListQuery.NamePattern(search);
+                query = query.Where(r =>
+                    (r.GuestName.ToLower().Contains(search) || (namePattern != null && Regex.IsMatch(r.GuestName.ToLower(), namePattern))) ||
+                    (r.GuestPhone != null && r.GuestPhone.ToLower().Contains(search)) ||
+                    r.ConfirmationCode.ToLower().Contains(search) ||
+                    (r.Room != null && r.Room.RoomNumber.ToLower().Contains(search)));
+            }
         }
 
         var totalCount = await query.CountAsync(cancellationToken);

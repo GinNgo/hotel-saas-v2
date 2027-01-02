@@ -109,7 +109,10 @@ test.describe('Week 09 Operations — End-to-End Suite (W9-01 .. W9-05)', () => 
     await page.goto('/rooms');
     await expect(page).toHaveURL(/\/rooms/);
 
-    const smartLockBtn = page.getByTestId('room-smartlock-btn').first();
+    const expandRoomBtn = page.getByRole('button', { name: /Xem thao tác phòng/i }).first();
+    await expect(expandRoomBtn).toBeVisible({ timeout: 15_000 });
+    await expandRoomBtn.click();
+    const smartLockBtn = page.locator('[data-testid="room-smartlock-btn"]:visible').first();
     await expect(smartLockBtn).toBeVisible({ timeout: 15_000 });
     await smartLockBtn.click();
 

@@ -1,6 +1,7 @@
 import { loadAllPages } from '../../core/utils/load-all-pages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { businessReference, methodCode, methodLabel, statusCode, statusLabel } from '../../core/utils/payment-display';
+import { SearchableSelectComponent } from '../../shared/components/searchable-select/searchable-select.component';
 import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { ListControlsComponent } from '../../shared/components/list-controls/list-controls.component';
 import { ListQueryService } from '../../core/services/list-query.service';
@@ -110,6 +111,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PaginationComponent,
+    SearchableSelectComponent,
     ListControlsComponent,
     CommonModule,
     A11yModule,
@@ -221,7 +223,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 (input)="onDebouncedSearchInput($event)"
                 (keydown.enter)="onSearchInput($event)"
                 aria-label="Tìm kiếm đơn đặt phòng theo mã, tên khách, số điện thoại hoặc số phòng"
-                placeholder="Mã đơn, tên khách, SĐT, phòng"
+                placeholder="Mã đơn, tên, SĐT hoặc Phòng 101"
                 class="w-full min-h-11 pl-8 pr-3 py-2 text-xs rounded-lg placeholder:text-slate-600 placeholder:opacity-100 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
               />
             </div>
@@ -1964,44 +1966,35 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                       />
                     </div>
-                    <!-- 2-level Administrative Hierarchy: Province -> Ward -->
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
-                        <span>Tỉnh / Thành phố</span>
-                        @if (isLoadingProvinces()) {
-                          <i class="pi pi-spin pi-spinner text-slate-600 text-[10px]"></i>
-                        }
-                      </label>
-                      <select
+                    <div class="min-w-0">
+                      <label for="reservationProvince" class="block text-xs font-bold text-slate-700 mb-1.5">Tỉnh / Thành phố</label>
+                      <app-searchable-select
+                        controlId="reservationProvince"
+                        label="Tỉnh / Thành phố"
+                        placeholder="Chọn tỉnh, thành phố"
+                        searchPlaceholder="Tìm tỉnh, thành phố"
                         formControlName="provinceCode"
-                        (change)="onProvinceChange($event)"
-                        class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
-                      >
-                        <option value="">-- Chọn Tỉnh / Thành phố --</option>
-                        @for (prov of provinces(); track prov.code) {
-                          <option [value]="prov.code">{{ prov.name }}</option>
-                        }
-                      </select>
+                        [items]="provinceItems()"
+                        [loading]="isLoadingProvinces()"
+                        (selectionChange)="onProvinceChange($event)"
+                      />
                     </div>
 
-                    <div>
-                      <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
-                        <span>Phường / Xã</span>
-                        @if (isLoadingWards()) {
-                          <i class="pi pi-spin pi-spinner text-slate-600 text-[10px]"></i>
-                        }
-                      </label>
-                      <select
+                    <div class="min-w-0">
+                      <label for="reservationWard" class="block text-xs font-bold text-slate-700 mb-1.5">Phường / Xã / Đặc khu</label>
+                      <app-searchable-select
+                        controlId="reservationWard"
+                        label="Phường / Xã / Đặc khu"
+                        [placeholder]="createForm.get('provinceCode')?.value ? 'Chọn phường, xã, đặc khu' : 'Chọn tỉnh, thành phố trước'"
+                        searchPlaceholder="Tìm phường, xã, đặc khu"
                         formControlName="wardCode"
-                        (change)="onWardChange($event)"
-                        [disabled]="!createForm.get('provinceCode')?.value || isLoadingWards()"
-                        class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs disabled:bg-slate-100 disabled:opacity-60 font-medium"
-                      >
-                        <option value="">-- Chọn Phường / Xã --</option>
-                        @for (w of wards(); track w.code) {
-                          <option [value]="w.code">{{ w.name }}</option>
-                        }
-                      </select>
+                        [items]="wardItems()"
+                        [loading]="isLoadingWards()"
+                        (selectionChange)="onWardChange($event)"
+                      />
+                      @if (createForm.get('provinceCode')?.value && !isLoadingWards() && !wards().length) {
+                        <p role="status" class="app-field-hint">Chưa tải được danh sách. Vui lòng chọn lại tỉnh, thành phố.</p>
+                      }
                     </div>
 
                     <div >
@@ -2630,6 +2623,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
   // Administrative Divisions (2-level hierarchy: Province -> Ward)
   readonly provinces = signal<Province[]>([]);
   readonly wards = signal<Ward[]>([]);
+  readonly provinceItems = computed(() => this.provinces().map(p => ({ value: p.code, label: p.name })));
+  readonly wardItems = computed(() => this.wards().map(w => ({ value: w.code, label: w.name })));
   readonly isLoadingProvinces = signal<boolean>(false);
   readonly isLoadingWards = signal<boolean>(false);
   readonly selectedRentalMode = signal<'overnight' | 'hourly' | 'dayuse'>('overnight');
@@ -3193,7 +3188,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
       nationality: ['Việt Nam'],
       provinceCode: [''],
       provinceName: [''],
-      wardCode: [''],
+      wardCode: [{ value: '', disabled: true }],
       wardName: [''],
       addressDetail: [''],
       numberOfGuests: [2, [Validators.required, Validators.min(1), Validators.max(20)]],
@@ -3460,6 +3455,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   closeCreateModal(): void {
+    this.resetWards();
     this.quoteSub?.unsubscribe();
     this.availabilitySub?.unsubscribe();
     this.submitSub?.unsubscribe();
@@ -5032,43 +5028,43 @@ export class ReservationsPage implements OnInit, OnDestroy {
       });
   }
 
-  onProvinceChange(event: Event): void {
-    const code = (event.target as HTMLSelectElement).value;
+  private resetWards(): void {
+    this.wardsSub?.unsubscribe();
+    this.wards.set([]);
+    this.isLoadingWards.set(false);
+  }
+
+  onProvinceChange(code: string): void {
+    this.resetWards();
     const selected = this.provinces().find(p => p.code === code);
     this.createForm.patchValue({
-      provinceCode: code,
-      provinceName: selected?.name || '',
+      provinceCode: selected?.code ?? '',
+      provinceName: selected?.name ?? '',
       wardCode: '',
       wardName: ''
     });
-    this.wards.set([]);
-
-    if (!code) return;
+    const wardControl = this.createForm.controls['wardCode'];
+    wardControl.disable();
+    if (!selected || !this.locationService) return;
 
     this.isLoadingWards.set(true);
-    this.wardsSub?.unsubscribe();
-    this.wardsSub = this.locationService
-      ?.getWards(code)
+    this.wardsSub = this.locationService.getWards(code)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (list) => {
-          this.wards.set(list || []);
+          this.wards.set(list.filter(w => w.provinceCode === code));
           this.isLoadingWards.set(false);
-          this.cdr?.markForCheck();
+          if (this.wards().length) wardControl.enable();
         },
-        error: () => {
-          this.isLoadingWards.set(false);
-          this.cdr?.markForCheck();
-        }
+        error: () => this.isLoadingWards.set(false)
       });
   }
 
-  onWardChange(event: Event): void {
-    const code = (event.target as HTMLSelectElement).value;
+  onWardChange(code: string): void {
     const selected = this.wards().find(w => w.code === code);
     this.createForm.patchValue({
-      wardCode: code,
-      wardName: selected?.name || ''
+      wardCode: selected?.code ?? '',
+      wardName: selected?.name ?? ''
     });
   }
 }

@@ -33,6 +33,7 @@ import {
 import { PagedResult } from '../../core/models/api-response.model';
 import { RoomTypeDto } from '../../core/models/room-type.model';
 import { RoomService } from '../../core/services/room.service';
+import { Ward } from '../../core/models/location.model';
 import { LocationService } from '../../core/services/location.service';
 import { RoomStatus } from '../../core/models/enums';
 
@@ -254,8 +255,8 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         { code: '01', name: 'Thành phố Hà Nội', type: 'Thành phố Trung ương' }
       ])),
       getWards: vi.fn().mockReturnValue(of([
-        { code: '26734', name: 'Phường Bến Nghé', provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', type: 'Phường' },
-        { code: '26740', name: 'Phường Bến Thành', provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', type: 'Phường' }
+        { code: '26740', name: 'Phường Sài Gòn', provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', type: 'Phường' },
+        { code: '26743', name: 'Phường Bến Thành', provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', type: 'Phường' }
       ]))
     };
 
@@ -1884,25 +1885,63 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     expect(mockReservationService.calculateQuote).toHaveBeenCalled();
   });
 
-  it('40. should load provinces on modal open and fetch wards when province changes', () => {
+  it('clears the ward when changing province and ignores late responses after clearing or reopening', () => {
     const comp = createComponent();
     comp.ngOnInit();
-
     comp.openCreateModal();
     expect(mockLocationService.getProvinces).toHaveBeenCalled();
-    expect(comp.provinces().length).toBe(2);
+    expect(comp.createForm.controls['wardCode'].disabled).toBe(true);
 
-    // Change province to 79 (TP.HCM)
-    comp.onProvinceChange({ target: { value: '79' } } as any);
-    expect(comp.createForm.get('provinceCode')?.value).toBe('79');
-    expect(comp.createForm.get('provinceName')?.value).toBe('Thành phố Hồ Chí Minh');
+    comp.onProvinceChange('79');
     expect(mockLocationService.getWards).toHaveBeenCalledWith('79');
-    expect(comp.wards().length).toBe(2);
+    expect(comp.wardItems()).toHaveLength(2);
+    comp.onWardChange('26740');
+    expect(comp.createForm.value).toMatchObject({
+      provinceName: 'Thành phố Hồ Chí Minh', wardCode: '26740', wardName: 'Phường Sài Gòn'
+    });
 
-    // Select ward
-    comp.onWardChange({ target: { value: '26734' } } as any);
-    expect(comp.createForm.get('wardCode')?.value).toBe('26734');
-    expect(comp.createForm.get('wardName')?.value).toBe('Phường Bến Nghé');
+    const pending = new Subject<Ward[]>();
+    mockLocationService.getWards.mockReturnValue(pending);
+    comp.onProvinceChange('01');
+    expect(comp.createForm.getRawValue()).toMatchObject({ wardCode: '', wardName: '' });
+    expect(comp.isLoadingWards()).toBe(true);
+    comp.onProvinceChange('');
+    expect(comp.isLoadingWards()).toBe(false);
+    const hanoi = { code: '00070', name: 'Phường Hoàn Kiếm', provinceCode: '01', provinceName: 'Thành phố Hà Nội', type: 'phường' };
+    pending.next([hanoi]);
+    expect(comp.wards()).toEqual([]);
+    comp.onProvinceChange('01');
+    comp.closeCreateModal();
+    comp.openCreateModal();
+    pending.next([hanoi]);
+    expect(comp.wards()).toEqual([]);
+    expect(comp.createForm.controls['wardCode'].disabled).toBe(true);
+    comp.ngOnDestroy();
+  });
+
+  it('does not restore a cleared room search and allows repeating it after reset', () => {
+    vi.useFakeTimers();
+    const comp = createComponent();
+    try {
+      comp.ngOnInit();
+      const input = document.createElement('input');
+      input.value = '101';
+      const event = { target: input } as unknown as Event;
+      comp.onDebouncedSearchInput(event);
+      comp.resetFilters();
+      vi.advanceTimersByTime(310);
+      expect(comp.searchQuery()).toBe('');
+      expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({ search: undefined }));
+      for (let i = 0; i < 2; i++) {
+        comp.onDebouncedSearchInput(event);
+        vi.advanceTimersByTime(310);
+        expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({ search: '101', page: 1 }));
+        comp.resetFilters();
+      }
+    } finally {
+      comp.ngOnDestroy();
+      vi.useRealTimers();
+    }
   });
 
   it('41. limits day use to the branch maximum before requesting a quote', () => {
@@ -1998,8 +2037,8 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       nationality: 'Việt Nam',
       provinceCode: '79',
       provinceName: 'Thành phố Hồ Chí Minh',
-      wardCode: '26734',
-      wardName: 'Phường Bến Nghé',
+      wardCode: '26740',
+      wardName: 'Phường Sài Gòn',
       addressDetail: '123 Đồng Khởi',
       rentalType: RentalType.Overnight,
       checkInDate: '2026-10-15',
@@ -2019,7 +2058,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       propertyId: 'prop-123',
       roomId: 'room-101',
       guestName: 'Nguyễn Khôi Nguyên',
-      customerNotes: expect.stringContaining('[Quốc tịch: Việt Nam | Địa chỉ: 123 Đồng Khởi, Phường Bến Nghé, Thành phố Hồ Chí Minh] Yêu cầu phòng tầng cao')
+      customerNotes: expect.stringContaining('[Quốc tịch: Việt Nam | Địa chỉ: 123 Đồng Khởi, Phường Sài Gòn, Thành phố Hồ Chí Minh] Yêu cầu phòng tầng cao')
     }));
 
     // Verify timeline reload was called since viewMode === 'timeline'
@@ -2353,6 +2392,31 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       fixture.detectChanges();
       return fixture;
     }
+
+    it('finds and selects the correct city and ward without Vietnamese diacritics', async () => {
+      const view = await createRenderedFixture();
+      const host: HTMLElement = view.nativeElement;
+      view.componentInstance.openCreateModal();
+      view.detectChanges();
+      const choose = (id: string, query: string, expected: string) => {
+        host.querySelector<HTMLButtonElement>('#' + id)!.click();
+        view.detectChanges();
+        const search = host.querySelector<HTMLInputElement>('input[role="combobox"][aria-controls="' + id + '-options"]')!;
+        search.value = query;
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+        view.detectChanges();
+        const options = host.querySelectorAll<HTMLButtonElement>('#' + id + '-options [role="option"]');
+        expect(options).toHaveLength(1);
+        expect(options[0].textContent).toContain(expected);
+        options[0].click();
+        view.detectChanges();
+      };
+      choose('reservationProvince', 'ho chi minh', 'Thành phố Hồ Chí Minh');
+      choose('reservationWard', 'sai gon', 'Phường Sài Gòn');
+      expect(view.componentInstance.createForm.value).toMatchObject({
+        provinceCode: '79', wardCode: '26740', wardName: 'Phường Sài Gòn'
+      });
+    });
 
     describe('Reception desk interactions', () => {
       const stay = { ...sampleReservationDetailDto, status: ReservationStatus.CheckedIn };
@@ -2823,25 +2887,31 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       });
 
       it('discards a delayed ward list from the previous province and lets the desk retry a failed lookup', async () => {
-        const late = new Subject<{ code: string; name: string }[]>();
+        const late = new Subject<Ward[]>();
         mockLocationService.getWards.mockReturnValueOnce(late).mockReturnValueOnce(throwError(() => ({ status: 503 })));
-        const { page, click, fill, root, update } = await render();
+        const { page, click, root, update } = await render();
         click('Tạo đặt phòng mới', '');
-        const province = 'select[formControlName="provinceCode"]';
-        const ward = 'select[formControlName="wardCode"]';
-        fill(province, '79');
+        const choose = (control: string, name: string) => {
+          root.querySelector<HTMLButtonElement>('#' + control)!.click();
+          update();
+          click(name, '#' + control + '-options');
+        };
+        choose('reservationProvince', 'Thành phố Hồ Chí Minh');
         expect(page.isLoadingWards()).toBe(true);
-        fill(province, '01');
-        late.next([{ code: 'stale', name: 'Phường cũ' }]);
+        choose('reservationProvince', 'Thành phố Hà Nội');
+        expect(late.observed).toBe(false);
+        late.next([{ code: 'stale', name: 'Phường cũ', provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', type: 'Phường' }]);
         update();
         expect(page.isLoadingWards()).toBe(false);
-        expect(root.querySelector(ward)?.textContent).not.toContain('Phường cũ');
-        fill(province, '79');
-        fill(ward, '26740');
+        expect(page.wards()).toEqual([]);
+        expect(root.querySelector<HTMLButtonElement>('#reservationWard')?.disabled).toBe(true);
+        choose('reservationProvince', 'Thành phố Hồ Chí Minh');
+        choose('reservationWard', 'Phường Bến Thành');
         expect(page.createForm.value).toMatchObject({
-          provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', wardCode: '26740', wardName: 'Phường Bến Thành'
+          provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', wardCode: '26743', wardName: 'Phường Bến Thành'
         });
-        fill(province, '');
+        root.querySelector<HTMLButtonElement>('app-searchable-select[formControlName="provinceCode"] button[aria-label="Xóa lựa chọn"]')!.click();
+        update();
         expect(page.wards()).toEqual([]);
         expect(page.createForm.get('wardName')?.value).toBe('');
         expect(page.createForm.get('wardCode')?.value).toBe('');

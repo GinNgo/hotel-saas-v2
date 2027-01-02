@@ -134,7 +134,7 @@ public sealed class ProcessAiConciergeQueryHandler : IRequestHandler<ProcessAiCo
                 })
             });
             generation = await _gemini.GenerateGroundedReplyAsync(
-                new GeminiReplyRequest(ReplyInstruction, summary), cancellationToken);
+                new GeminiReplyRequest(ReplyInstruction, summary) { OnDelta = request.OnDelta }, cancellationToken);
         }
 
         var generated = generation is { Success: true } && !string.IsNullOrWhiteSpace(generation.Text);

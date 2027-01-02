@@ -243,6 +243,7 @@ public sealed class AiController : ControllerBase
     /// <returns>The grounded answer, matching room cards, map links, and generation metadata.</returns>
     /// <remarks>The handler limits and sanitizes user input before processing it.</remarks>
     [HttpPost("chat")]
+    [Produces("application/json", "text/event-stream")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(AiChatResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -259,10 +260,15 @@ public sealed class AiController : ControllerBase
 
         try
         {
-            var response = await _mediator.Send(
-                new ProcessAiChatQuery(request?.Message, request?.Messages, request?.Location),
-                cancellationToken);
-            return Ok(response);
+            var query = new ProcessAiChatQuery(request?.Message, request?.Messages, request?.Location);
+            if (!ChatEventStream.Requested(HttpContext))
+            {
+                return Ok(await _mediator.Send(query, cancellationToken));
+            }
+
+            var stream = new ChatEventStream(Response, cancellationToken);
+            var reply = await _mediator.Send(query with { OnDelta = stream.SendDeltaAsync }, cancellationToken);
+            return await stream.CompleteAsync(reply);
         }
         catch (BadRequestException ex)
         {
