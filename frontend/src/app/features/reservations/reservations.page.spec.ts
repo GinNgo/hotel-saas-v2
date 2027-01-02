@@ -2887,25 +2887,31 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       });
 
       it('discards a delayed ward list from the previous province and lets the desk retry a failed lookup', async () => {
-        const late = new Subject<{ code: string; name: string }[]>();
+        const late = new Subject<Ward[]>();
         mockLocationService.getWards.mockReturnValueOnce(late).mockReturnValueOnce(throwError(() => ({ status: 503 })));
-        const { page, click, fill, root, update } = await render();
+        const { page, click, root, update } = await render();
         click('Tạo đặt phòng mới', '');
-        const province = 'select[formControlName="provinceCode"]';
-        const ward = 'select[formControlName="wardCode"]';
-        fill(province, '79');
+        const choose = (control: string, name: string) => {
+          root.querySelector<HTMLButtonElement>('#' + control)!.click();
+          update();
+          click(name, '#' + control + '-options');
+        };
+        choose('reservationProvince', 'Thành phố Hồ Chí Minh');
         expect(page.isLoadingWards()).toBe(true);
-        fill(province, '01');
-        late.next([{ code: 'stale', name: 'Phường cũ' }]);
+        choose('reservationProvince', 'Thành phố Hà Nội');
+        expect(late.observed).toBe(false);
+        late.next([{ code: 'stale', name: 'Phường cũ', provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', type: 'Phường' }]);
         update();
         expect(page.isLoadingWards()).toBe(false);
-        expect(root.querySelector(ward)?.textContent).not.toContain('Phường cũ');
-        fill(province, '79');
-        fill(ward, '26740');
+        expect(page.wards()).toEqual([]);
+        expect(root.querySelector<HTMLButtonElement>('#reservationWard')?.disabled).toBe(true);
+        choose('reservationProvince', 'Thành phố Hồ Chí Minh');
+        choose('reservationWard', 'Phường Bến Thành');
         expect(page.createForm.value).toMatchObject({
-          provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', wardCode: '26740', wardName: 'Phường Bến Thành'
+          provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', wardCode: '26743', wardName: 'Phường Bến Thành'
         });
-        fill(province, '');
+        root.querySelector<HTMLButtonElement>('app-searchable-select[formControlName="provinceCode"] button[aria-label="Xóa lựa chọn"]')!.click();
+        update();
         expect(page.wards()).toEqual([]);
         expect(page.createForm.get('wardName')?.value).toBe('');
         expect(page.createForm.get('wardCode')?.value).toBe('');
