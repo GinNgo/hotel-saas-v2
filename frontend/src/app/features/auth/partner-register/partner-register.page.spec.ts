@@ -7,6 +7,7 @@ import { of, Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { SocialAuthService } from '../../../core/services/social-auth.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { Ward } from '../../../core/models/location.model';
 import { LocationService } from '../../../core/services/location.service';
 import { PartnerRegisterPage } from './partner-register.page';
 
@@ -30,6 +31,24 @@ describe('Partner registration with Google', () => {
     fixture.detectChanges();
     return { fixture, page: fixture.componentInstance, result, googleLogin, partnerRegister };
   }
+
+  it('only shows wards for the latest selected province', () => {
+    const { page } = setup();
+    const first = new Subject<Ward[]>();
+    const second = new Subject<Ward[]>();
+    vi.spyOn(TestBed.inject(LocationService), 'getWards')
+      .mockReturnValueOnce(first).mockReturnValueOnce(second);
+    page.onProvinceChange('79');
+    page.onProvinceChange('01');
+    second.next([{ code: '00070', name: 'Phường Hoàn Kiếm', type: 'phường', provinceCode: '01', provinceName: 'Thành phố Hà Nội' }]);
+    first.next([{ code: '26740', name: 'Phường Sài Gòn', type: 'phường', provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh' }]);
+    expect(page.wards().map(w => w.code)).toEqual(['00070']);
+    page.onProvinceChange('');
+    second.next([]);
+    expect(page.wards()).toEqual([]);
+    expect(page.wardsLoading()).toBe(false);
+    expect(page.registerForm.controls.wardCode.disabled).toBe(true);
+  });
 
   it('keeps property details and submits the signed-in owner without a password', () => {
     const { fixture, page, result, googleLogin, partnerRegister } = setup();
