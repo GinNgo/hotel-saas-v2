@@ -56,7 +56,8 @@ public sealed class OwnerCatalogTests : IMembershipLookupService
         });
         db = Stub.For<IApplicationDbContext>(method => method switch
         {
-            "get_Properties" => new WritableAsyncDbSet<Property>([property]),
+            "get_Tenants" => new WritableAsyncDbSet<Tenant>([new Tenant { Id = property.TenantId, Status = TenantStatus.Active }]),
+                "get_Properties" => new WritableAsyncDbSet<Property>([property]),
             "get_Rooms" => rooms,
             "get_RoomTypes" => types,
             "get_RoomTypeRates" => rates,

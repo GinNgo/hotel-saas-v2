@@ -14,11 +14,12 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { StaffService, type StaffSortField } from '../../core/services/staff.service';
+import { StaffService, type StaffPageResult, type StaffSortField } from '../../core/services/staff.service';
 import { PropertyManagementService } from '../../core/services/property-management.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import {
+  parseStaffRole,
   staffRoleCounts,
   StaffMemberDto,
   AccessRoleDto,
@@ -94,7 +95,7 @@ import { RolesManagementComponent } from './roles-management.component';
           [ngClass]="activeTab() === 'staff' ? 'border-emerald-600 text-emerald-800 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/40 rounded-t-lg' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
         >
           <i class="pi pi-users text-sm" aria-hidden="true"></i>
-          <span>Nhân viên ({{ totalCount() }})</span>
+          <span>Nhân viên ({{ pageData()?.accountCount ?? totalCount() }})</span>
         </button>
 
         @if (canReadRoles()) {
@@ -120,7 +121,7 @@ import { RolesManagementComponent } from './roles-management.component';
           <i class="pi pi-chevron-down ml-auto group-open:rotate-180" aria-hidden="true"></i>
         </summary>
         <p class="px-3 pb-3 text-sm leading-relaxed">
-          Chủ cơ sở và quản lý chọn chi nhánh hoặc toàn chuỗi khi tạo tài khoản nhân viên.
+          Mỗi tài khoản có thể có nhiều phân công. Phân công riêng tại chi nhánh được ưu tiên, kể cả khi bị khóa.
           Chọn chức vụ để cấp quyền xem, thêm, sửa và xóa cho từng phân hệ.
         </p>
       </details>
@@ -165,7 +166,7 @@ import { RolesManagementComponent } from './roles-management.component';
               class="min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-w-0"
             >
               <option [ngValue]="null">Tất cả phạm vi</option>
-              <option value="hq">Toàn chuỗi (HQ)</option>
+              @if (canAssignTenantWide()) { <option value="hq">Toàn chuỗi (HQ)</option> }
               @for (p of properties(); track p.id) {
                 <option [ngValue]="p.id">{{ p.name }}</option>
               }
@@ -195,9 +196,9 @@ import { RolesManagementComponent } from './roles-management.component';
         <!-- Stat Cards -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
-            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tổng nhân sự</div>
-            <div class="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">{{ totalCount() }}</div>
-            <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">Theo bộ lọc hiện tại</div>
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tài khoản nhân viên</div>
+            <div class="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">{{ pageData()?.accountCount ?? totalCount() }}</div>
+            <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">{{ totalCount() }} phân công theo bộ lọc</div>
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
             <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Quản lý và chủ cơ sở</div>
@@ -277,7 +278,7 @@ import { RolesManagementComponent } from './roles-management.component';
                   </div>
 
                   <div class="flex items-center justify-end gap-2">
-                    @if (canUpdate()) {
+                    @if (canUpdate() && canManage(member)) {
                       <button
                         type="button"
                         (click)="openEditModal(member)"
@@ -287,7 +288,13 @@ import { RolesManagementComponent } from './roles-management.component';
                         <i class="pi pi-pencil text-xs" aria-hidden="true"></i>
                       </button>
                     }
-                    @if (canDelete()) {
+                    @if (member.canRestoreInheritance && canUpdate() && canDelete() && canManage(member)) {
+                      <button type="button" (click)="restoreInheritance(member)"
+                        [attr.aria-label]="'Khôi phục quyền kế thừa cho ' + member.fullName"
+                        class="min-h-11 px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                        Khôi phục kế thừa
+                      </button>
+                    } @else if (canDelete() && canManage(member)) {
                       <button
                         type="button"
                         (click)="confirmDelete(member)"
@@ -406,7 +413,7 @@ import { RolesManagementComponent } from './roles-management.component';
                       </td>
 
                       <td class="px-5 py-3.5 text-right space-x-1">
-                        @if (canUpdate()) {
+                        @if (canUpdate() && canManage(member)) {
                           <button
                             type="button"
                             (click)="openEditModal(member)"
@@ -417,7 +424,13 @@ import { RolesManagementComponent } from './roles-management.component';
                             <i class="pi pi-pencil text-xs" aria-hidden="true"></i>
                           </button>
                         }
-                        @if (canDelete()) {
+                        @if (member.canRestoreInheritance && canUpdate() && canDelete() && canManage(member)) {
+                          <button type="button" (click)="restoreInheritance(member)"
+                            [attr.aria-label]="'Khôi phục quyền kế thừa cho ' + member.fullName"
+                            class="min-h-11 px-3 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                            Khôi phục kế thừa
+                          </button>
+                        } @else if (canDelete() && canManage(member)) {
                           <button
                             type="button"
                             (click)="confirmDelete(member)"
@@ -562,7 +575,7 @@ import { RolesManagementComponent } from './roles-management.component';
                     [(ngModel)]="createForm.propertyId"
                     class="w-full min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   >
-                    <option [ngValue]="null">Toàn chuỗi (HQ Tenant-wide)</option>
+                    @if (canAssignTenantWide()) { <option [ngValue]="null">Toàn chuỗi (HQ)</option> }
                     @for (p of properties(); track p.id) {
                       <option [ngValue]="p.id">{{ p.name }}</option>
                     }
@@ -653,7 +666,7 @@ import { RolesManagementComponent } from './roles-management.component';
                     [(ngModel)]="editForm.propertyId"
                     class="w-full min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   >
-                    <option [ngValue]="null">Toàn chuỗi (HQ Tenant-wide)</option>
+                    @if (canAssignTenantWide()) { <option [ngValue]="null">Toàn chuỗi (HQ)</option> }
                     @for (p of properties(); track p.id) {
                       <option [ngValue]="p.id">{{ p.name }}</option>
                     }
@@ -668,10 +681,10 @@ import { RolesManagementComponent } from './roles-management.component';
                     [(ngModel)]="editForm.isActive"
                     class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300"
                   />
-                  <span class="font-semibold text-slate-800 dark:text-slate-100">Kích hoạt tài khoản làm việc</span>
+                  <span class="font-semibold text-slate-800 dark:text-slate-100">Kích hoạt phân công</span>
                 </label>
                 <p class="text-[11px] text-slate-600 mt-0.5 ml-6">
-                  Khi bỏ chọn, nhân viên sẽ bị tạm khóa quyền truy cập vào hệ thống PMS.
+                  Khi bỏ chọn, quyền truy cập theo phân công này sẽ bị khóa.
                 </p>
               </div>
             </div>
@@ -719,7 +732,18 @@ export class StaffPage implements OnInit {
   readonly canUpdate = computed(() => this.authService.hasPermission('STAFF', 4));
   readonly canDelete = computed(() => this.authService.hasPermission('STAFF', 8));
   readonly canReadRoles = computed(() => this.authService.hasPermission('ROLES', 1));
-  properties = signal<{ id: string; name: string }[]>([]);
+  private readonly availableProperties = signal<{ id: string; name: string }[]>([]);
+  readonly pageData = signal<StaffPageResult | null>(null);
+  readonly canAssignTenantWide = computed(() => this.pageData()?.canAssignTenantWide === true);
+  readonly properties = computed(() => {
+    const page = this.pageData();
+    if (!page) return [];
+    const allowed = this.availableProperties().filter(p => !page.excludedPropertyIds?.includes(p.id));
+    if (page.canAssignTenantWide) return allowed;
+    const id = page.branchId;
+    if (!id || page.excludedPropertyIds?.includes(id)) return [];
+    return [allowed.find(p => p.id === id) ?? { id, name: this.authService.activePropertyName() || 'Chi nhánh hiện tại' }];
+  });
 
   loading = signal<boolean>(false);
   submitting = signal<boolean>(false);
@@ -798,11 +822,11 @@ export class StaffPage implements OnInit {
 
   loadProperties(): void {
     if (!this.authService.hasPermission('PROPERTIES', 1)) {
-      this.properties.set([]);
+      this.availableProperties.set([]);
       return;
     }
     this.propertyService.getTenantProperties().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (props: TenantPropertySummaryDto[]) => this.properties.set(props.map(p => ({ id: p.id, name: p.name }))),
+      next: (props: TenantPropertySummaryDto[]) => this.availableProperties.set(props.map(p => ({ id: p.id, name: p.name }))),
       error: () => {}
     });
   }
@@ -836,6 +860,7 @@ export class StaffPage implements OnInit {
               return;
             }
           }
+          this.pageData.set(res);
           this.staffList.set(res.items);
           this.roleCounts.set(staffRoleCounts(res.items, res.roleCounts));
           this.totalCount.set(res.totalCount ?? res.items?.length ?? 0);
@@ -874,25 +899,30 @@ export class StaffPage implements OnInit {
     return STAFF_ROLE_BADGES[role] || 'bg-slate-100 text-slate-800 border-slate-200';
   }
 
+  private jobFor(role: AccessRoleDto, previous = StaffRole.Receptionist): StaffRole {
+    if (role.isSystemRole) return parseStaffRole(role.code) ?? StaffRole.Receptionist;
+    return previous === StaffRole.Owner ? StaffRole.Receptionist : previous;
+  }
+
   onRoleSelectionChange(): void {
     const role = this.allRoles().find(r => r.id === this.selectedCreateRoleId);
-    if (role) {
-      if (role.code === 'OWNER') this.createForm.staffRole = StaffRole.Owner;
-      else if (role.code === 'MANAGER') this.createForm.staffRole = StaffRole.Manager;
-      else if (role.code === 'HOUSEKEEPER') this.createForm.staffRole = StaffRole.Housekeeper;
-      else this.createForm.staffRole = StaffRole.Receptionist;
-    }
+    if (role) this.createForm.staffRole = this.jobFor(role);
+  }
+
+  canManage(member: StaffMemberDto): boolean {
+    return member.userId !== this.authService.currentUser?.id &&
+      (member.staffRole !== StaffRole.Owner || this.pageData()?.canManageOwners === true);
   }
 
   openCreateModal(): void {
-    if (!this.canCreate()) return;
+    if (!this.canCreate() || !this.pageData()) return;
     this.selectedCreateRoleId = '';
     this.createForm = {
       fullName: '',
       email: '',
       phoneNumber: '',
       password: '',
-      propertyId: this.authService.activePropertyId() || null,
+      propertyId: this.pageData()?.branchId ?? this.authService.activePropertyId() ?? null,
       staffRole: StaffRole.Receptionist
     };
     this.showCreateModal.set(true);
@@ -979,7 +1009,7 @@ export class StaffPage implements OnInit {
   }
 
   openEditModal(member: StaffMemberDto): void {
-    if (!this.canUpdate()) return;
+    if (!this.canUpdate() || !this.canManage(member)) return;
     this.editingMember.set(member);
     this.selectedEditRoleId = member.roleId;
     this.editForm = {
@@ -999,10 +1029,22 @@ export class StaffPage implements OnInit {
   submitEdit(): void {
     if (!this.canUpdate() || this.submitting() || !this.editForm.id) return;
 
-    this.editForm.roleId = this.selectedEditRoleId;
+    const member = this.editingMember();
+    if (!member || !this.canManage(member)) return;
+    const role = this.allRoles().find(r => r.id === this.selectedEditRoleId && r.isActive !== false);
+    if (!role) {
+      this.alertService.toastError('Vui lòng chọn chức vụ đang hoạt động.');
+      return;
+    }
+    this.editForm.roleId = role.id;
+    this.editForm.staffRole = this.jobFor(role, member.staffRole);
+    const payload = {
+      ...this.editForm,
+      propertyId: this.editForm.propertyId ?? '00000000-0000-0000-0000-000000000000'
+    };
 
     this.submitting.set(true);
-    this.staffService.updateStaffMember(this.editForm.id, this.editForm).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.staffService.updateStaffMember(this.editForm.id, payload).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.submitting.set(false);
         this.closeEditModal();
@@ -1018,11 +1060,31 @@ export class StaffPage implements OnInit {
     });
   }
 
+  async restoreInheritance(member: StaffMemberDto): Promise<void> {
+    if (!this.canManage(member) || !member.canRestoreInheritance || !this.canUpdate() || !this.canDelete()) return;
+    if (!await this.alertService.confirmAction({
+      title: 'Khôi phục quyền kế thừa?',
+      text: `${member.fullName} sẽ được dùng quyền toàn chuỗi tại ${member.propertyName}. Phân công đã khóa sẽ bị gỡ.`,
+      confirmButtonText: 'Khôi phục kế thừa',
+      cancelButtonText: 'Hủy',
+      icon: 'warning'
+    })) return;
+    if (this.destroyRef.destroyed || !this.canUpdate() || !this.canDelete()) return;
+    this.staffService.restoreInheritance(member.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.alertService.toastSuccess('Đã khôi phục quyền kế thừa.');
+        this.loadStaff();
+        this.loadRoleOptions();
+      },
+      error: err => this.alertService.toastError(err.error?.message || 'Không thể khôi phục quyền kế thừa.')
+    });
+  }
+
   async confirmDelete(member: StaffMemberDto): Promise<void> {
-    if (!this.canDelete()) return;
+    if (!this.canDelete() || !this.canManage(member)) return;
     const confirmed = await this.alertService.confirmDelete({
       title: 'Thu hồi phân công nhân sự?',
-      text: `Bạn có chắc chắn muốn thu hồi phân công nhân sự của "${member.fullName}"?`
+      text: `Thu hồi phân công của "${member.fullName}"? Nếu có quyền toàn chuỗi, phân công riêng tại chi nhánh sẽ được giữ ở trạng thái khóa.`
     });
     if (confirmed && !this.destroyRef.destroyed && this.canDelete()) {
       this.staffService.deleteStaffMember(member.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

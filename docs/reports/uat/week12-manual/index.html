@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Phiếu SUS và nhật ký KPI-01 · LuxeStay Cloud · Tuần 12</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f4f3ef;color:#182f38;margin:0;font:17px/1.52 "Segoe UI",Arial,sans-serif}
+main,header{max-width:960px;margin:auto;padding:1rem}
+header{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+section{background:white;margin-bottom:2rem;padding:clamp(1rem,4vw,3rem);border-top:5px solid #126358}
+h1,h2,h3,p,ol{margin:0 0 .8rem}
+h1{font:600 clamp(1.9rem,5vw,2.6rem)/1.2 Georgia,serif}
+h2{font-size:1.26em;margin-top:1.3rem}
+h3{font-size:1em}
+.eyebrow{font-weight:700;letter-spacing:.07em;text-transform:uppercase;font-size:.84em;color:#126358}
+a{color:#075d56;text-underline-offset:.15em}
+nav,.actions,.fields{display:flex;flex-wrap:wrap;align-items:center;gap:.8rem}
+.fields{align-items:end}
+.fields label{flex:1 1 11rem}
+button,input,select{font:inherit;color:inherit;border:1px solid #6b817e;border-radius:.35rem;padding:.55rem .76rem;background:white}
+button{font-weight:600;cursor:pointer}
+button.primary{background:#095a50;color:white}
+button:disabled{opacity:.55;cursor:default}
+button:enabled:hover{text-decoration:underline}
+:focus-visible{outline:3px solid #a84e02;outline-offset:3px}
+input:not([type=radio],[type=checkbox]),select{width:100%;min-height:46px}
+input:is([type=radio],[type=checkbox]){width:20px;height:20px;accent-color:#126358;vertical-align:middle}
+fieldset{border:0;border-top:1px solid #c0cecb;margin:0;padding:.65rem 0;min-width:0;display:grid;grid-template-columns:1fr auto;align-items:center;gap:1rem}
+legend{float:left;padding:0}
+.choice{display:flex;justify-content:space-between}
+.choice label{display:flex;flex-direction:column;align-items:center;min-width:42px;cursor:pointer;font-weight:bold}
+.note,.result{background:#eef6f3;padding:1rem;border-left:4px solid #126358;margin:.95rem 0}
+.feedback{font-weight:600;color:#853806}
+details{margin-top:.8rem}
+summary{cursor:pointer;text-decoration:underline}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{padding:.5rem;text-align:left;border-bottom:1px solid #9cb7b2}
+.paper{display:none}
+@media(max-width:650px){fieldset{display:block}legend{float:none}.choice{margin-top:.35rem}main{padding:.5rem}nav{gap:.6rem}}
+@page{size:A4;margin:15mm}
+@media print{
+body{background:white;font:11pt/1.36 Arial,sans-serif;color:black}
+main,section{padding:0;margin:0;max-width:none}
+header,.screen,.choice,form input,select,button{display:none!important}
+.paper{display:block}
+section{break-before:page;padding-top:5mm}
+section:first-child{break-before:auto}
+h1{font-size:23pt}
+h2{font-size:14pt;margin:5mm 0 2mm}
+p,ol{margin-bottom:3mm}
+.note{padding:2mm 3mm;margin:3mm 0}
+fieldset{grid-template-columns:1fr 42mm;gap:4mm;padding:2.3mm 0;break-inside:avoid}
+fieldset .paper{font-size:13pt;font-weight:bold;word-spacing:3mm;white-space:nowrap}
+td,th{padding:2mm;border:1px solid #64817f}
+td{height:12mm}
+.line{border-bottom:1px dotted #445a56;min-height:10mm}
+}
+</style>
+<header>
+<nav aria-label="Nội dung"><a href="#guide">Điều phối</a><a href="#sus">Phiếu SUS</a><a href="#kpi">Đo KPI-01</a></nav>
+<button type="button" onclick="window.print()">In bộ 3 trang A4 trống</button>
+</header>
+<main>
+<section id="guide">
+<p class="eyebrow">LuxeStay Cloud · Đề tài 578 · Tuần 12 · 01 / 03</p>
+<h1>Hướng dẫn điều phối</h1>
+<p class="screen">In trang 2 cho từng người và trang 3 cho người bấm giờ. Sau buổi thử, một người nhập toàn bộ phiếu giấy vào cùng một thẻ trình duyệt. <strong>Xuất cả hai bảng CSV trước khi tải lại hoặc đóng thẻ.</strong> Trang này chỉ tính trong bộ nhớ, hoạt động ngoại tuyến và không tự gửi dữ liệu.</p>
+<noscript>Hãy bật JavaScript để hiển thị các câu hỏi, biểu mẫu và tính điểm.</noscript>
+<h2>Chuẩn bị trước buổi thử</h2>
+<ol>
+<li>Nguyên phụ trách khách đặt phòng và quản lý, Tân phụ trách lễ tân, thu ngân và buồng phòng. Mỗi bên mời ít nhất 5 người độc lập, ngoài nhóm phát triển. Hỏi họ đã tham gia với bên kia chưa. Cấp một mã duy nhất cho mỗi người, không lập bảng nối mã với danh tính.</li>
+<li>Nguyên và Tân cùng đọc thử lời mời, kiểm tra 10 câu giống nhau và tập bấm giờ trên Staging (luxustay.duckdns.org). Cho Tân chỉ lại hai mốc thời gian và cách ghi ca dở dang. Loại toàn bộ lượt tập và lượt tự động.</li>
+<li>Kiểm tra phòng trống, ngày ở, dữ liệu thử và tài khoản đúng vai trò. Chuẩn bị đồng hồ. Không ghi hình, thông tin cá nhân, OTP, mã đặt phòng hay thông tin đăng nhập. Tránh để người tham gia thấy điểm hoặc mục tiêu.</li>
+</ol>
+<h2>Lời mời đọc trước khi bắt đầu</h2>
+<p class="note">“Chúng tôi muốn biết LuxeStay Cloud dễ hay khó sử dụng và sẽ tổng hợp kết quả ẩn danh cho báo cáo đề tài. Chúng tôi đánh giá hệ thống. Bạn có thể bỏ qua câu hỏi hoặc dừng bất cứ lúc nào. Bạn có đồng ý thực hiện một tình huống và tự điền phiếu sau đó không?”</p>
+<p>Với khách đặt phòng, hỏi riêng “Bạn có đồng ý để tôi bấm giờ thao tác tìm và giữ phòng không?” Chỉ thực hiện phần được đồng ý. Dừng và loại bản ghi nếu người tham gia rút lại đồng ý.</p>
+<h2>Chỉ đọc nhiệm vụ của vai trò được giao</h2>
+<p><strong>Khách · P-B2C-01…99.</strong> Hãy chọn điểm đến, ngày ở, số khách và tìm một khách sạn. Xem hạng phòng và báo giá, dùng dữ liệu thử để giữ phòng 15 phút. Dừng khi thấy mã giữ chỗ và trạng thái chờ thanh toán (PendingPayment). Không chuyển tiền.</p>
+<p><strong>Quản lý · P-MGR-01…99.</strong> Hãy tìm doanh thu một khoảng ngày trên bảng điều khiển, đối chiếu công suất và doanh thu trong báo cáo cùng kỳ. Xem bảng giá và gợi ý AI, đọc hộp thoại rồi hủy để giữ nguyên giá.</p>
+<p><strong>Vận hành · P01…99.</strong> Dùng dữ liệu thử do Tân cấp. Lễ tân tạo đơn tại quầy, nhận và trả phòng. Thu ngân mở ca, đối soát rồi đóng ca. Buồng phòng nhận việc, thực hiện và đánh dấu phòng sạch trên điện thoại.</p>
+<h2>Ngay sau trải nghiệm</h2>
+<p>Mời từng người tự điền trang 2 trước khi trao đổi góp ý. Không hướng dẫn chọn điểm. Đối chiếu mã giữa hai nhóm, chỉ giữ một phiếu gốc xác thực mỗi người. Không suy đoán câu thiếu. Nếu người đó làm nhiều lượt, chỉ thu một phiếu SUS.</p>
+<p class="screen">Đối chiếu <a href="../../../../SUS-Nguyen-Week11/SUS-B2C-MANAGEMENT-WEEK11.md">kịch bản của Nguyên</a>, <a href="../SUS-OPERATIONS-WEEK10.md">phiếu của Tân</a> và <a href="../../../srs/08-kpi-commitment.md">cam kết M01, M05</a>. Giữ phiếu gốc và tệp xuất ngoài Git, chỉ nhóm phụ trách được truy cập.</p>
+</section>
+<section id="sus">
+<p class="eyebrow">LuxeStay Cloud · Tuần 12 · 02 / 03</p>
+<h1>Phiếu sau trải nghiệm</h1>
+<p>Vui lòng trả lời một lần theo trải nghiệm của bạn. Không ghi tên, liên hệ hoặc mã đặt phòng. Bạn có thể bỏ qua câu hỏi hoặc dừng bất cứ lúc nào.</p>
+<form id="survey" autocomplete="off">
+<p class="paper">Mã được cấp ______________________ &nbsp; □ Tôi đồng ý cho nhóm tổng hợp ẩn danh.</p>
+<p class="paper">Vai trò &nbsp; □ Khách &nbsp; □ Quản lý &nbsp; □ Lễ tân &nbsp; □ Thu ngân &nbsp; □ Buồng phòng</p>
+<div class="fields screen"><label>Mã được cấp<input id="person" placeholder="P-B2C-01, P-MGR-01 hoặc P01" maxlength="8" required></label>
+<label>Vai trò<select id="role" required><option value="">Chọn vai trò</option><option value="B2C">Khách đặt phòng</option><option value="MGR">Quản lý</option><option value="REC">Lễ tân</option><option value="CASH">Thu ngân</option><option value="HK">Buồng phòng</option></select></label></div>
+<p class="note"><strong>Chọn một số mỗi dòng.</strong> 1 = Hoàn toàn không đồng ý · 2 = Không đồng ý · 3 = Trung lập · 4 = Đồng ý · 5 = Hoàn toàn đồng ý.</p>
+<div id="questions"></div>
+<div class="paper">
+<p><strong>Góp ý tùy chọn</strong> · Xin tránh thông tin nhận dạng cá nhân.</p>
+<div class="line">Chức năng hoặc màn hình nào dễ thao tác nhất?</div>
+<div class="line">Điểm nào gây khó hiểu, làm bạn thao tác chậm hoặc cần cải thiện?</div>
+<div class="line"></div>
+</div>
+<p class="screen"><label><input type="checkbox" required> Người này đã đồng ý, trực tiếp trải nghiệm và chỉ tham gia một lần theo đối chiếu với Tân và Nguyên.</label></p>
+<div class="actions screen"><button class="primary">Ghi phiếu đủ 10 câu</button><button type="reset">Bỏ lượt nhập</button></div>
+</form>
+<div class="screen">
+<p class="feedback" id="susMessage" role="status"></p>
+<h2>Tổng hợp SUS · M05</h2>
+<p>Câu lẻ lấy điểm trừ 1, câu chẵn lấy 5 trừ điểm. Cộng 10 giá trị rồi nhân 2,5. Tính trung bình từ từng phiếu, không lấy trung bình hai nhóm. Độ lệch chuẩn mẫu dùng mẫu số n − 1. Mốc nghiệm thu 68/100, mục tiêu 80/100, tối thiểu 10 người độc lập.</p>
+<div class="result" id="susResult" aria-live="polite"></div>
+<button id="susCsv" disabled>Xuất CSV phiếu SUS</button>
+<details><summary>Kiểm tra phiếu và sửa lỗi nhập</summary>
+<p>Nếu nhập nhầm, bỏ dòng rồi nhập lại đúng theo phiếu gốc. Tệp xuất trước đó không tự cập nhật. Trong CSV, 11 cột đầu tương ứng A…K của trang Phieu trong SUS-Week11.xlsx.</p>
+<div class="scroll"><table aria-label="Phiếu đã ghi"><thead><tr><th>Mã</th><th>Vai trò</th><th>Q1 → Q10</th><th>SUS</th><th>Thao tác</th></tr></thead><tbody id="susRows"></tbody></table></div></details>
+</div>
+</section>
+<section id="kpi">
+<p class="eyebrow">LuxeStay Cloud · Tuần 12 · 03 / 03</p>
+<h1>Nhật ký tìm và giữ phòng</h1>
+<p><strong>KPI-01 · M01.</strong> Quan sát ít nhất 10 lượt khách thật trên Staging. Chỉ bấm giờ sau khi khách đồng ý. Cùng một khách có thể thực hiện nhiều lượt, mỗi lượt có số riêng. Ghi cả lượt chậm và lượt dở dang.</p>
+<ol>
+<li>Bắt đầu khi khách nhập điều kiện tìm kiếm đầu tiên. Không dừng trong lúc chờ hệ thống hay xác thực.</li>
+<li>Dừng khi màn hình hiện đồng thời mã giữ chỗ và trạng thái chờ thanh toán (PendingPayment). Không ghi mã giữ chỗ. Không thực hiện giao dịch thật.</li>
+<li>Ghi thời lượng theo giây. Hoàn thành trong ≤ 180 giây là đạt. Vẫn bấm giờ sau mốc 180 giây nếu khách tiếp tục. Khi khách bỏ dở hoặc luồng lỗi mà chưa có giữ chỗ, để trống thời lượng và đánh dấu chưa hoàn thành. Chỉ ghi trở ngại ẩn danh trên giấy.</li>
+</ol>
+<div class="paper">
+<p>Ngày đo _____________ &nbsp; Bản Staging _____________ &nbsp; Tờ số ______</p>
+<table><thead><tr><th>Mã khách</th><th>Lượt</th><th>Giây</th><th>Hoàn thành?</th><th>Trở ngại / hỗ trợ</th></tr></thead>
+<tbody id="log"></tbody></table>
+<p>Trong hạn _____ &nbsp; Quá hạn _____ &nbsp; Chưa hoàn thành _____ &nbsp; Tổng _____</p>
+</div>
+<div class="screen">
+<form id="trial" autocomplete="off">
+<div class="fields">
+<label>Mã khách<input id="guest" placeholder="P-B2C-01" maxlength="8" required></label>
+<label>Lượt của khách<input id="attempt" type="number" min="1" max="999" step="1" required></label>
+<label>Kết quả<select id="outcome" required><option value="">Chọn kết quả</option><option value="done">Hoàn thành</option><option value="open">Chưa hoàn thành</option></select></label>
+<label>Thời lượng (giây)<input id="seconds" type="number" min="0" step="any" disabled></label>
+</div>
+<p><label><input type="checkbox" required> Khách đã đồng ý bấm giờ và tự thực hiện lượt này trên Staging.</label></p>
+<div class="actions"><button class="primary">Ghi lượt đo</button><button type="reset">Bỏ lượt nhập</button></div>
+</form>
+<p class="feedback" id="kpiMessage" role="status"></p>
+<div class="result" id="kpiResult" aria-live="polite"></div>
+<button id="kpiCsv" disabled>Xuất CSV lượt đo</button>
+<details><summary>Kiểm tra nhật ký và sửa lỗi nhập</summary>
+<div class="scroll"><table aria-label="Các lượt đã ghi"><thead><tr><th>Mã khách</th><th>Lượt</th><th>Giây</th><th>Kết quả</th><th>Thao tác</th></tr></thead><tbody id="kpiRows"></tbody></table></div></details>
+<p class="note">CSV chỉ chứa các dòng đã ghi trong thẻ này. Đối chiếu các mã qua từng buổi, gộp ngoài Git và kiểm tra trùng trước khi báo cáo. Không dùng kết quả bấm giờ để suy ra điểm SUS.</p>
+</div>
+</section>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const questions = [
+  "Tôi nghĩ rằng tôi sẽ muốn sử dụng hệ thống này thường xuyên trong công việc.",
+  "Tôi thấy hệ thống này phức tạp một cách không cần thiết.",
+  "Tôi thấy hệ thống này dễ sử dụng.",
+  "Tôi nghĩ rằng tôi cần sự hỗ trợ của nhân viên kỹ thuật mới có thể sử dụng được hệ thống này.",
+  "Tôi thấy các chức năng trong hệ thống được tích hợp với nhau rất tốt.",
+  "Tôi thấy hệ thống có quá nhiều điểm không nhất quán.",
+  "Tôi cho rằng hầu hết mọi người sẽ học cách sử dụng hệ thống này rất nhanh.",
+  "Tôi thấy hệ thống này rất cồng kềnh / rườm rà khi sử dụng.",
+  "Tôi cảm thấy rất tự tin khi sử dụng hệ thống này.",
+  "Tôi cần phải học rất nhiều thứ trước khi có thể bắt đầu làm việc với hệ thống này."
+];
+const surveys = new Map();
+const trials = new Map();
+const survey = byId('survey');
+const trial = byId('trial');
+const seconds = byId('seconds');
+const outcome = byId('outcome');
+const questionKeys = questions.map((_, index) => 'Q' + (index + 1));
+
+questions.forEach((text, i) => {
+  const group = document.createElement('fieldset');
+  const name = questionKeys[i];
+  const choices = [1,2,3,4,5].map(n =>
+    `<label><input type="radio" name="${name}" value="${n}" required>${n}</label>`);
+  group.innerHTML = `<legend><strong>${name}.</strong> ${text}</legend>
+    <div class="choice">${choices.join('')}</div><span class="paper">1 2 3 4 5</span>`;
+  byId('questions').append(group);
+  const row = byId('log').insertRow();
+  for (let column = 0; column < 5; column++) row.insertCell();
+});
+
+function score(answers) {
+  if (answers.length !== 10 || answers.some(n => !Number.isInteger(n) || n < 1 || n > 5)) return null;
+  return 2.5 * answers.reduce((sum, n, i) => sum + (i % 2 === 0 ? n - 1 : 5 - n), 0);
+}
+
+function susSummary(rows) {
+  const n = rows.length;
+  const count = rows.filter(row => ['B2C','MGR'].includes(row.role)).length;
+  const average = n ? rows.reduce((sum, row) => sum + row.score, 0) / n : null;
+  const deviation = n > 1
+    ? Math.sqrt(rows.reduce((sum, row) => sum + (row.score - average) ** 2, 0) / (n - 1))
+    : null;
+  const fmt = n => n === null ? '—' : n.toLocaleString('vi-VN', {maximumFractionDigits: 2});
+  const verdict = n < 10 ? 'Chưa đủ 10 người để kết luận.'
+    : average >= 80 ? 'Đạt mục tiêu 80.' : average >= 68 ? 'Đạt ngưỡng 68, dưới mục tiêu 80.' : 'Dưới ngưỡng 68.';
+  return `${n} phiếu hợp lệ · Nguyên ${count}/5 · Tân ${n-count}/5. Trung bình ${fmt(average)}/100 · Độ lệch chuẩn mẫu ${fmt(deviation)}. ${verdict}`;
+}
+
+function kpiSummary(rows) {
+  const within = rows.filter(row => row.result === 'PASS').length;
+  const late = rows.filter(row => row.result === 'FAIL').length;
+  const guests = new Set(rows.map(row => row.id)).size;
+  return `${rows.length}/10 lượt · ${guests} khách · Trong hạn ${within} · Quá hạn ${late} · Chưa hoàn thành ${rows.length - within - late}.`;
+}
+
+function render(kind, entries, summary, cells) {
+  const body = byId(kind + 'Rows');
+  body.replaceChildren();
+  for (const [key, row] of entries) {
+    const tr = body.insertRow();
+    for (const value of cells(row)) tr.insertCell().textContent = value;
+    const remove = document.createElement('button');
+    remove.textContent = 'Bỏ dòng';
+    remove.setAttribute('aria-label', 'Bỏ dòng ' + key);
+    remove.onclick = () => {
+      if (!confirm('Bỏ bản ghi ' + key + ' trong thẻ này?')) return;
+      entries.delete(key);
+      byId(kind + 'Message').textContent = 'Đã bỏ ' + key + '.';
+      refresh();
+    };
+    tr.insertCell().append(remove);
+  }
+  byId(kind + 'Result').textContent = summary([...entries.values()]);
+  byId(kind + 'Csv').disabled = !entries.size;
+}
+
+const labels = {PASS:'Trong hạn', FAIL:'Quá hạn', INCOMPLETE:'Chưa hoàn thành'};
+function refresh() {
+  render('sus', surveys, susSummary, row => [row.id, row.role, row.answers.join(' · '), row.score]);
+  render('kpi', trials, kpiSummary, row => [row.id, row.attempt, row.seconds ?? '—', labels[row.result]]);
+}
+
+function validCode(id, prefix) {
+  return id.startsWith(prefix) && /^(0[1-9]|[1-9][0-9])$/.test(id.slice(prefix.length));
+}
+survey.onsubmit = event => {
+  event.preventDefault();
+  const message = byId('susMessage');
+  const id = byId('person').value.trim().toUpperCase();
+  const role = byId('role').value;
+  const prefix = {B2C:'P-B2C-', MGR:'P-MGR-', REC:'P', CASH:'P', HK:'P'}[role];
+  const data = new FormData(survey);
+  const answers = questionKeys.map(key => Number(data.get(key)));
+  const value = score(answers);
+  if (!prefix || !validCode(id, prefix)) {
+    message.textContent = 'Kiểm tra vai trò và mã. Dùng ' + prefix + ' kèm hai chữ số từ 01 đến 99.';
+  } else if (surveys.has(id)) {
+    message.textContent = 'Mã đã có phiếu. Hãy đối chiếu bản gốc, chỉ giữ một phiếu xác thực.';
+  } else if (value === null) {
+    message.textContent = 'Cần đủ 10 câu, mỗi câu một số nguyên từ 1 đến 5.';
+  } else {
+    surveys.set(id, {id, role, answers, score:value});
+    survey.reset();
+    refresh();
+    message.textContent = 'Đã ghi ' + id + ' trong thẻ này.';
+  }
+};
+
+outcome.onchange = () => {
+  seconds.required = outcome.value === 'done';
+  seconds.disabled = !seconds.required;
+  if (seconds.disabled) seconds.value = '';
+};
+trial.onreset = () => {
+  seconds.disabled = true;
+  seconds.required = false;
+  byId('kpiMessage').textContent = '';
+};
+survey.onreset = () => { byId('susMessage').textContent = ''; };
+trial.onsubmit = event => {
+  event.preventDefault();
+  const message = byId('kpiMessage');
+  const id = byId('guest').value.trim().toUpperCase();
+  const attempt = byId('attempt').valueAsNumber;
+  const elapsed = outcome.value === 'done' ? seconds.valueAsNumber : null;
+  const key = id + ' / ' + attempt;
+  if (!validCode(id,'P-B2C-')) {
+    message.textContent = 'Dùng mã P-B2C-01 đến P-B2C-99.';
+  } else if (trials.has(key)) {
+    message.textContent = 'Trùng mã khách và số lượt. Kiểm tra nhật ký gốc.';
+  } else if (elapsed !== null && (!Number.isFinite(elapsed) || elapsed <= 0)) {
+    message.textContent = 'Thời lượng của lượt hoàn thành phải lớn hơn 0 giây.';
+  } else {
+    const result = elapsed === null ? 'INCOMPLETE' : elapsed <= 180 ? 'PASS' : 'FAIL';
+    trials.set(key, {id, attempt, seconds:elapsed, result});
+    trial.reset();
+    refresh();
+    message.textContent = 'Đã ghi ' + key + ' trong thẻ này.';
+  }
+};
+
+// Chỉ xuất mã đã kiểm tra, lựa chọn cố định và số. Không có trường nhập văn bản tự do.
+function download(name, header, rows) {
+  const csv = [header, ...rows].map(row => row.join(',')).join('\r\n');
+  const link = document.createElement('a');
+  link.download = name + '.csv';
+  link.href = URL.createObjectURL(new Blob(['\ufeff', csv], {type:'text/csv;charset=utf-8'}));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+byId('susCsv').onclick = () => download('SUS-W12', ['Participant', ...questionKeys, 'Role', 'SUS'],
+  [...surveys.values()].map(row => [row.id, ...row.answers, row.role, row.score]));
+byId('kpiCsv').onclick = () => download('KPI-01-W12', ['Participant','Attempt','Seconds','Result'],
+  [...trials.values()].map(row => [row.id, row.attempt, row.seconds, row.result]));
+window.addEventListener('beforeunload', event => {
+  if (surveys.size || trials.size) { event.preventDefault(); event.returnValue = true; }
+});
+refresh();
+</script>
+</html>

@@ -73,7 +73,9 @@ public sealed class GetCurrentSubscriptionQueryHandler
             payments = new List<SubscriptionPayment>();
         }
 
-        var tier = subscription?.Tier ?? SubscriptionTier.Basic;
+        var tier = subscription?.Tier ??
+            await SubscriptionCatalogHelper.LegacyTierAsync(_context, tenantId.Value, cancellationToken) ??
+            SubscriptionTier.Basic;
         var catalog = await SubscriptionCatalogHelper.LoadCatalogAsync(_context, activeOnly: false, cancellationToken);
         var plan = SubscriptionCatalogHelper.ResolvePlanForTier(catalog, tier);
 

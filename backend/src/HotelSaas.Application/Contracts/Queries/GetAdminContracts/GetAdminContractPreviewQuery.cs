@@ -24,6 +24,10 @@ public sealed class GetAdminContractPreviewQueryHandler(
         AdminContractHelper.EnsureSuperAdmin(currentUser);
 
         var rows = context.TenantContracts.IgnoreQueryFilters().AsNoTracking();
+        if (currentUser.TenantId is Guid scopedTenant)
+        {
+            rows = rows.Where(c => c.TenantId == scopedTenant);
+        }
         var ordered = request.SortBy switch
         {
             "contractNumber" => rows.OrderField(c => c.ContractNumber, request.SortDirection),

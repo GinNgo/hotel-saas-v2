@@ -33,7 +33,12 @@ public sealed class GetAdminContractsQueryHandler : IRequestHandler<GetAdminCont
             .Include(c => c.Tenant)
             .AsQueryable();
 
-        if (request.TenantId.HasValue && request.TenantId != Guid.Empty)
+        if (_currentUser.TenantId is Guid scopedTenant)
+        {
+            query = query.Where(c => c.TenantId == scopedTenant);
+        }
+
+        if (request.TenantId.HasValue)
         {
             query = query.Where(c => c.TenantId == request.TenantId.Value);
         }

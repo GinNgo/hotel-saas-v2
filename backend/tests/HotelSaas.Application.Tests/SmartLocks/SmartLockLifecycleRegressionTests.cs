@@ -590,6 +590,39 @@ public sealed class SmartLockLifecycleRegressionTests
     }
 
     [Fact]
+    public async Task Turnover_CleanRoomCannotBeOccupiedOrIssueAPinBeforeBufferEnds()
+    {
+        var (db, tenantSvc, propSvc, userCtx, memberSvc, tenant, property, type, _, room, _) = CreateFixture();
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(now);
+        property.BufferMinutes = 60;
+        room.LastCheckOutAtUtc = now.AddMinutes(-40);
+        room.Status = RoomStatus.Clean;
+        var booking = new Reservation
+        {
+            Id = Guid.NewGuid(), PropertyId = property.Id, TenantId = tenant.Id, RoomId = room.Id,
+            Room = room, CheckInDate = today, CheckOutDate = today.AddDays(1),
+            ConfirmationCode = "RES-TURNOVER", Status = ReservationStatus.Confirmed
+        };
+        db.ReservationList.Add(booking);
+        var checkIn = new CheckInReservationCommandHandler(db, tenantSvc, userCtx, memberSvc, propSvc);
+        var conflict = await Assert.ThrowsAsync<ConflictException>(() => checkIn.Handle(
+            new CheckInReservationCommand(booking.Id, property.Id), CancellationToken.None));
+        Assert.Equal("ERR_ROOM_TURNOVER", conflict.ErrorCode);
+
+        var create = new CreateReservationCommandHandler(db, tenantSvc, userCtx, memberSvc,
+            new StubQuoteSender(1_200_000m, type.Name), propSvc);
+        var request = new CreateReservationCommand(property.Id, room.Id, RentalType.Hourly,
+            now.AddHours(1), now.AddHours(3), null, null, "Guest", null, null, ImmediateCheckIn: true);
+        var walkIn = await Assert.ThrowsAsync<ConflictException>(() => create.Handle(request, CancellationToken.None));
+        Assert.Equal("ERR_ROOM_TURNOVER", walkIn.ErrorCode);
+        Assert.Equal(ReservationStatus.Confirmed, booking.Status);
+        Assert.Equal(RoomStatus.Clean, room.Status);
+        Assert.Single(db.ReservationList);
+        Assert.Empty(db.SmartLockAccessLogList);
+    }
+
+    [Fact]
     public async Task CheckIn_And_WalkIn_WithoutSmartLockDevice_NeverGeneratePin_SetHasSmartLockFalse_AndWriteZeroAccessLogs()
     {
         var (db, tenantSvc, propSvc, userCtx, memberSvc, tenant, property, roomType, room101, _, _) = CreateFixture();
@@ -883,6 +916,7 @@ public sealed class SmartLockLifecycleRegressionTests
         var checkedOut = await checkOutHandler.Handle(new CheckOutReservationCommand(reservation.Id, property.Id), CancellationToken.None);
 
         Assert.Equal(ReservationStatus.CheckedOut, checkedOut.Status);
+        Assert.NotNull(room104.LastCheckOutAtUtc);
         Assert.True(checkedOut.HasSmartLock);
         Assert.Equal("MOCK-STG-104", checkedOut.SmartLockDeviceCode);
         Assert.Equal("Expired", checkedOut.SmartLockStatus);

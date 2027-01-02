@@ -307,6 +307,15 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
         }
 
         // 4. Query all active reservations on this room
+        // Check both clocks under the room lock: a walk-in can request a future
+        // quote while taking possession now. A normal future booking remains valid.
+        if (ReservationTimeHelper.TurnoverEndsAtUtc(room.LastCheckOutAtUtc, bufferMinutes) is { } readyAt &&
+            (effectiveStartUtc < readyAt || (request.ImmediateCheckIn && DateTime.UtcNow < readyAt)))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new ConflictException("ERR_ROOM_TURNOVER", ReservationTimeHelper.TurnoverMessage(readyAt));
+        }
+
         var activeReservations = await _context.Reservations
             .Where(r => r.TenantId == tenantId.Value &&
                         r.PropertyId == request.PropertyId &&

@@ -85,6 +85,36 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
         var now = DateTime.UtcNow;
 
         await using var quotaTx = await SubscriptionCatalogHelper.BeginMutationAsync(_context, tenantId.Value, cancellationToken);
+        // Determine RoleId
+        Guid roleId;
+        AccessRole? role;
+        if (request.RoleId.HasValue && request.RoleId.Value != Guid.Empty)
+        {
+            role = await _context.AccessRoles.FirstOrDefaultAsync(r => r.Id == request.RoleId.Value &&
+                    (r.TenantId == tenantId.Value || (r.TenantId == null && r.IsSystemRole)), cancellationToken);
+            if (role == null)
+            {
+                throw new NotFoundException(nameof(AccessRole), request.RoleId.Value);
+            }
+            if (string.Equals(role.Code, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new ForbiddenException("ERR_FORBIDDEN", "Không được phép gán vai trò Quản trị Nền tảng (SUPER_ADMIN) cho nhân sự cơ sở.");
+            }
+            roleId = role.Id;
+        }
+        else
+        {
+            var targetCode = request.StaffRole.ToString().ToUpperInvariant();
+            role = await _context.AccessRoles.FirstOrDefaultAsync(r => r.Code == targetCode && r.IsSystemRole && r.TenantId == null, cancellationToken)
+                ?? throw new NotFoundException(nameof(AccessRole), targetCode);
+            roleId = role.Id;
+        }
+
+        var occupation = StaffAccess.ResolveAssignment(_user, role, request.StaffRole);
+        var propertyName = targetPropertyId.HasValue
+            ? (await StaffAccess.RequireActiveBranchAsync(_context, tenantId.Value, targetPropertyId.Value, cancellationToken)).Name
+            : null;
+
         // Find or create user
         var user = await _context.Users
             .IgnoreQueryFilters()
@@ -138,6 +168,9 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
         }
         else
         {
+            if (user.Id == _user.UserId)
+                throw new ForbiddenException("ERR_STAFF_SELF", "Bạn không thể tự phân công cho mình.");
+
             if (user.GlobalRole == GlobalUserRole.Customer)
             {
                 if (!request.ConfirmCustomerPromotion)
@@ -186,46 +219,9 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
 
         if (existingStaff != null)
         {
+            if (!existingStaff.IsActive)
+                throw new ConflictException("ERR_STAFF_DUPLICATE", "Phân công đã bị khóa. Hãy mở lại tại màn hình sửa nhân viên.");
             throw new InvalidOperationException($"Nhân viên với email {request.Email} đã được phân công tại chi nhánh/phạm vi này.");
-        }
-
-        // Determine RoleId
-        Guid roleId;
-        AccessRole? role = null;
-        if (request.RoleId.HasValue && request.RoleId.Value != Guid.Empty)
-        {
-            role = await _context.AccessRoles.FirstOrDefaultAsync(r => r.Id == request.RoleId.Value &&
-                    (r.TenantId == tenantId.Value || (r.TenantId == null && r.IsSystemRole)), cancellationToken);
-            if (role == null)
-            {
-                throw new NotFoundException(nameof(AccessRole), request.RoleId.Value);
-            }
-            if (string.Equals(role.Code, "SUPER_ADMIN", StringComparison.OrdinalIgnoreCase))
-            {
-                throw new ForbiddenException("ERR_FORBIDDEN", "Không được phép gán vai trò Quản trị Nền tảng (SUPER_ADMIN) cho nhân sự cơ sở.");
-            }
-            roleId = role.Id;
-        }
-        else
-        {
-            var targetCode = request.StaffRole.ToString().ToUpperInvariant();
-            role = await _context.AccessRoles.FirstOrDefaultAsync(r => r.Code == targetCode && r.IsSystemRole && r.TenantId == null, cancellationToken)
-                ?? throw new NotFoundException(nameof(AccessRole), targetCode);
-            roleId = role.Id;
-        }
-
-        // Verify property exists if property scoped
-        string? propertyName = null;
-        if (targetPropertyId.HasValue)
-        {
-            var property = await _context.Properties
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(p => p.Id == targetPropertyId.Value && p.TenantId == tenantId.Value, cancellationToken);
-            if (property == null)
-            {
-                throw new NotFoundException(nameof(Property), targetPropertyId.Value);
-            }
-            propertyName = property.Name;
         }
 
         var staff = new TenantStaff
@@ -235,7 +231,7 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
             PropertyId = targetPropertyId,
             UserId = user.Id,
             RoleId = roleId,
-            StaffRole = StaffRoleMapping.Resolve(role, request.StaffRole),
+            StaffRole = occupation,
             IsActive = true,
             CreatedAtUtc = now
         };

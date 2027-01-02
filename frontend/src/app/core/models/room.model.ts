@@ -2,6 +2,7 @@ import { RoomStatus } from './enums';
 
 /** Room DTO — khớp backend RoomDto */
 export interface RoomDto {
+  turnoverEndsAtUtc?: string | null;
   id: string;
   roomNumber: string;
   floor: number;

@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
+using HotelSaas.Application.Reservations.Services;
 using HotelSaas.Application.Rooms.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -111,7 +112,9 @@ public sealed class GetRoomsQueryHandler : IRequestHandler<GetRoomsQuery, PagedR
                 r.RoomType != null ? r.RoomType.Code : string.Empty,
                 r.RoomType != null ? r.RoomType.BasePrice : 0m,
                 r.CreatedAtUtc,
-                r.Property != null ? r.Property.Name : null))
+                r.Property != null ? r.Property.Name : null,
+                ReservationTimeHelper.TurnoverEndsAtUtc(r.LastCheckOutAtUtc,
+                    r.Property != null ? r.Property.BufferMinutes : ReservationTimeHelper.MinimumTurnoverBufferMinutes)))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<RoomDto>(items, totalCount, page, pageSize);

@@ -1175,19 +1175,20 @@ export class RolesManagementComponent implements OnInit {
     const permMap = new Map((role?.permissions || []).map(p => [p.functionId, p]));
 
     return functions.map(f => {
-      const existing =
-        permMap.get(f.id) || (role?.permissions || []).find(p => p.functionCode === f.code);
+      const existing = permMap.get(f.id) || role?.permissions.find(p => p.functionCode === f.code);
+      const mask = f.supportedActionMask;
       return {
         functionId: f.id,
         code: f.code,
         name: getVietnameseFunctionName(f.code, f.name),
         moduleCode: f.moduleCode,
-        canRead: existing ? (existing.canRead ?? (existing.actionMask & 1) !== 0) : false,
-        canCreate: existing ? (existing.canCreate ?? (existing.actionMask & 2) !== 0) : false,
-        canUpdate: existing ? (existing.canUpdate ?? (existing.actionMask & 4) !== 0) : false,
-        canDelete: existing ? (existing.canDelete ?? (existing.actionMask & 8) !== 0) : false,
-        canApprove: existing ? (existing.canApprove ?? (existing.actionMask & 16) !== 0) : false,
-        canExport: existing ? (existing.canExport ?? (existing.actionMask & 32) !== 0) : false
+        supportedActionMask: mask,
+        canRead: !!existing && (mask & 1) !== 0 && (existing.canRead ?? (existing.actionMask & 1) !== 0),
+        canCreate: !!existing && (mask & 2) !== 0 && (existing.canCreate ?? (existing.actionMask & 2) !== 0),
+        canUpdate: !!existing && (mask & 4) !== 0 && (existing.canUpdate ?? (existing.actionMask & 4) !== 0),
+        canDelete: !!existing && (mask & 8) !== 0 && (existing.canDelete ?? (existing.actionMask & 8) !== 0),
+        canApprove: !!existing && (mask & 16) !== 0 && (existing.canApprove ?? (existing.actionMask & 16) !== 0),
+        canExport: !!existing && (mask & 32) !== 0 && (existing.canExport ?? (existing.actionMask & 32) !== 0)
       };
     });
   }

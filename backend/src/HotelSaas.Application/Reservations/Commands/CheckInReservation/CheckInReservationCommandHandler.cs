@@ -241,8 +241,15 @@ public sealed class CheckInReservationCommandHandler : IRequestHandler<CheckInRe
                 $"Phòng {room.RoomNumber} không ở trạng thái sẵn sàng để nhận phòng (trạng thái: {room.Status}).");
         }
 
-        // 6. Optional early check-in surcharge and non-blocking 30% deposit warning
         var utcNow = DateTime.UtcNow;
+        if (ReservationTimeHelper.TurnoverEndsAtUtc(room.LastCheckOutAtUtc, property.BufferMinutes) is { } readyAt &&
+            utcNow < readyAt)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new ConflictException("ERR_ROOM_TURNOVER", ReservationTimeHelper.TurnoverMessage(readyAt));
+        }
+
+        // 6. Optional early check-in surcharge and non-blocking 30% deposit warning
         if (request.ApplyEarlySurcharge)
         {
             var (surchargeAmount, surchargeLabel) = await StaySurchargeCalculator.CalculateSurchargeAsync(

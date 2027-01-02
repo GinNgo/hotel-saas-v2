@@ -61,6 +61,11 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
             throw new NotFoundException(nameof(TenantStaff), request.Id);
         }
 
+        if (_user.UserId == staff.UserId)
+            throw new ForbiddenException("ERR_STAFF_SELF", "Bạn không thể tự sửa phân công của mình.");
+        var currentOccupation = StaffAccess.EffectiveRole(staff);
+        StaffAccess.EnsureOwnerAccess(_user, currentOccupation);
+
         if (_quotaGuard != null && request.IsActive == true && !staff.IsActive &&
             !await _context.TenantStaffMembers.IgnoreQueryFilters()
                 .AnyAsync(s => s.TenantId == tenantId.Value && s.UserId == staff.UserId && s.IsActive, cancellationToken))
@@ -84,9 +89,10 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
         if (targetProperty != staff.PropertyId)
         {
             StaffAccess.EnsureAssignmentAllowed(_user, targetProperty);
-            if (targetProperty.HasValue && !await _context.Properties.AnyAsync(
-                    p => p.Id == targetProperty.Value && p.TenantId == tenantId.Value, cancellationToken))
-                throw new NotFoundException(nameof(Property), targetProperty.Value);
+            if (staff.PropertyId.HasValue && await _context.TenantStaffMembers.AnyAsync(s =>
+                    s.TenantId == tenantId.Value && s.UserId == staff.UserId && s.PropertyId == null, cancellationToken))
+                throw new ConflictException("ERR_STAFF_INHERITED",
+                    "Hãy khóa phân công cũ và tạo phân công mới để giữ giới hạn tại chi nhánh cũ.");
 
             if (await _context.TenantStaffMembers.AnyAsync(s => s.TenantId == tenantId.Value &&
                     s.UserId == staff.UserId && s.PropertyId == targetProperty && s.Id != staff.Id, cancellationToken))
@@ -94,8 +100,12 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
                     "Nhân viên đã được phân công tại chi nhánh hoặc phạm vi này.");
         }
 
+        if (targetProperty.HasValue && (targetProperty != staff.PropertyId || (request.IsActive == true && !staff.IsActive)))
+            await StaffAccess.RequireActiveBranchAsync(_context, tenantId.Value, targetProperty.Value, cancellationToken);
+
+        var assignedRole = staff.Role;
         var targetRole = staff.RoleId;
-        var targetOccupation = request.StaffRole ?? staff.StaffRole;
+        var targetOccupation = request.StaffRole ?? currentOccupation;
 
         if (request.RoleId.HasValue && request.RoleId.Value != Guid.Empty)
         {
@@ -112,15 +122,22 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
                 throw new ForbiddenException("ERR_FORBIDDEN", "Không được phép gán vai trò Quản trị Nền tảng (SUPER_ADMIN) cho nhân sự cơ sở.");
             }
             targetRole = requestedRole.Id;
-            targetOccupation = StaffRoleMapping.Resolve(requestedRole, targetOccupation);
+            assignedRole = requestedRole;
+            targetOccupation = StaffAccess.ResolveAssignment(_user, requestedRole, targetOccupation);
+        }
+        else if (staff.Role != null && request.StaffRole.HasValue)
+        {
+            targetOccupation = StaffAccess.ResolveAssignment(_user, staff.Role, targetOccupation);
         }
 
-        if ((request.IsActive == false || targetOccupation != StaffRole.Owner) &&
+        if ((request.IsActive == false || targetOccupation != StaffRole.Owner || targetProperty != staff.PropertyId) &&
             await StaffAccess.IsLastOwnerAsync(_context, staff, cancellationToken))
             throw new ConflictException("ERR_LAST_OWNER",
                 "Hãy chỉ định một chủ cơ sở khác đang hoạt động trước khi khóa hoặc đổi vai trò của chủ cơ sở cuối cùng.");
 
+        staff.UpdatedAtUtc = DateTime.UtcNow;
         staff.PropertyId = targetProperty;
+        staff.Role = assignedRole;
         staff.RoleId = targetRole;
         staff.StaffRole = targetOccupation;
         staff.IsActive = request.IsActive ?? staff.IsActive;

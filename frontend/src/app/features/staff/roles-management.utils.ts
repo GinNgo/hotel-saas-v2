@@ -14,6 +14,7 @@ export interface PermissionMatrixRow {
   code: string;
   name: string;
   moduleCode: string;
+  supportedActionMask?: number;
   moduleName?: string;
   description?: string;
   canRead: boolean;

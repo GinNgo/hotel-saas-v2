@@ -382,7 +382,7 @@ export interface TimelineDateCol {
                     <div [class.hidden]="expandedRoomId() !== room.id" [class.flex]="expandedRoomId() === room.id"
                       class="pt-1 border-t border-slate-200 flex-wrap items-center justify-between gap-1 text-xs min-w-0">
                       <div class="flex items-center min-w-0">
-                        @if (room.status === 'Clean') {
+                        @if (isReady(room)) {
                           <button
                             type="button"
                             (click)="onRoomCardClicked(room)"
@@ -501,10 +501,14 @@ export interface TimelineDateCol {
                     <td class="py-3 px-4 font-semibold text-slate-800">{{ room.roomTypeName }}</td>
                     <td class="py-3 px-4 font-mono tabular-nums text-slate-700">{{ room.basePrice == null ? 'Chưa có giá' : (room.basePrice | vndCurrency) }}</td>
                     <td class="py-3 px-4">
-                      <app-status-badge
+                      @if (isWaiting(room)) {
+                              <span class="font-semibold text-amber-800 dark:text-amber-300">{{ getRoomStatusLabel(room) }}</span>
+                            } @else {
+                              <app-status-badge
                         [status]="room.status"
                         type="room"
                       />
+                            }
                     </td>
                     <td class="py-3 px-4">
                       @if (room.status === 'Occupied' && room.activeReservation) {
@@ -526,7 +530,7 @@ export interface TimelineDateCol {
                         <button type="button" class="min-h-11 px-3 py-2 rounded-lg text-xs bg-emerald-800 text-white font-bold hover:bg-emerald-900 focus-visible:outline-2" (click)="loadData()">Làm mới sơ đồ</button>
                       }
                       <div class="inline-flex items-center justify-end gap-1.5">
-                        @if (room.status === 'Clean') {
+                        @if (isReady(room)) {
                           <button
                             type="button"
                             (click)="openQuickWalkinForRoom(room)"
@@ -1594,6 +1598,19 @@ export class RoomsPage implements OnInit, OnDestroy {
 
   constructor() {
     try {
+      // Wake only at the next turnover boundary. This never changes a housekeeping status.
+      effect(onCleanup => {
+        this.turnoverTick();
+        const now = Date.now();
+        const next = this.rooms().reduce((earliest, room) => {
+          const end = Date.parse(room.turnoverEndsAtUtc ?? '');
+          return end > now ? Math.min(earliest, end) : earliest;
+        }, Infinity);
+        if (Number.isFinite(next)) {
+          const timer = setTimeout(() => this.turnoverTick.update(n => n + 1), Math.min(next - now, 2147483647));
+          onCleanup(() => clearTimeout(timer));
+        }
+      });
       let previousProperty = this.authService.activePropertyId();
       effect(() => {
         const property = this.authService.activePropertyId();
@@ -1782,6 +1799,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   readonly roomStatusOptions = computed(() => [
     { status: 'ALL', label: 'Tất cả', count: this.rooms().length },
     { status: 'Clean', label: 'Sẵn sàng', count: this.cleanRoomsCount() },
+      ...(this.waitingCount() ? [{ status: 'Turnover', label: 'Chờ hết đệm', count: this.waitingCount() }] : []),
     { status: 'Occupied', label: 'Có khách', count: this.occupiedHourlyCount() + this.occupiedDailyOvernightCount() },
     { status: 'Dirty', label: 'Cần dọn', count: this.dirtyRoomsCount() },
     { status: 'Cleaning', label: 'Đang dọn', count: this.cleaningRoomsCount() },
@@ -1868,7 +1886,20 @@ export class RoomsPage implements OnInit, OnDestroy {
   });
 
   // KPI Computeds
-  cleanRoomsCount = computed(() => this.rooms().filter(r => r.status === 'Clean').length);
+  private readonly turnoverTick = signal(0);
+  readonly waitingCount = computed(() => this.rooms().filter(room => this.isWaiting(room)).length);
+
+  isWaiting(room: RoomDto): boolean {
+    this.turnoverTick();
+    return room.isActive && room.status === RoomStatus.Clean && !!room.turnoverEndsAtUtc &&
+      Date.parse(room.turnoverEndsAtUtc) > Date.now();
+  }
+
+  isReady(room: RoomDto): boolean {
+    return room.isActive && room.status === RoomStatus.Clean && !this.isWaiting(room);
+  }
+
+  cleanRoomsCount = computed(() => this.rooms().filter(r => this.isReady(r)).length);
   dirtyRoomsCount = computed(() => this.rooms().filter(r => r.status === 'Dirty').length);
   cleaningRoomsCount = computed(() => this.rooms().filter(r => r.status === 'Cleaning').length);
   outOfServiceCount = computed(() => this.rooms().filter(r => r.status === 'OutOfService').length);
@@ -1881,7 +1912,7 @@ export class RoomsPage implements OnInit, OnDestroy {
     this.rooms().filter(r => r.status === 'Occupied' && (r.rentalTypeDisplay !== 'Hourly' && r.activeReservation?.rentalType !== 1)).length
   );
 
-  cleanRoomsList = computed(() => this.rooms().filter(r => r.status === 'Clean'));
+  cleanRoomsList = computed(() => this.rooms().filter(r => this.isReady(r)));
 
   availableFloors = computed(() => {
     const floors = new Set<number>();
@@ -1904,7 +1935,7 @@ export class RoomsPage implements OnInit, OnDestroy {
       list = list.filter(r => r.roomTypeId === rtId);
     }
     if (status !== 'ALL') {
-      list = list.filter(r => r.status === status);
+      list = list.filter(r => status === 'Clean' ? this.isReady(r) : status === 'Turnover' ? this.isWaiting(r) : r.status === status);
     }
     if (query) {
       list = list.filter(r =>
@@ -1921,7 +1952,7 @@ export class RoomsPage implements OnInit, OnDestroy {
     { key: 'floor', label: 'Tầng', value: row => row.floor },
     { key: 'roomTypeName', label: 'Hạng phòng', value: row => row.roomTypeName },
     { key: 'basePrice', label: 'Giá phòng', value: row => row.basePrice },
-    { key: 'status', label: 'Trạng thái', value: row => this.statusLabel(row.status) },
+    { key: 'status', label: 'Trạng thái', value: row => this.getRoomStatusLabel(row) },
   ],
     undefined, () => [this.searchQuery(), this.selectedFloor(), this.selectedRoomTypeId(), this.selectedStatus()]);
 
@@ -1944,7 +1975,7 @@ export class RoomsPage implements OnInit, OnDestroy {
       result.push({
         floor: f,
         rooms: fRooms.sort((a, b) => a.roomNumber.localeCompare(b.roomNumber)),
-        cleanCount: fRooms.filter(r => r.status === 'Clean').length,
+        cleanCount: fRooms.filter(r => this.isReady(r)).length,
         occupiedCount: fRooms.filter(r => r.status === 'Occupied').length,
         dirtyCount: fRooms.filter(r => r.status === 'Dirty').length
       });
@@ -2158,6 +2189,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   }
 
   getRoomRentalOrStatusIcon(room: ExtendedRoomDto): string {
+    if (this.isWaiting(room)) return 'pi pi-clock';
     if (room.status === 'Clean') return 'pi pi-check-circle';
     if (room.status === 'Occupied') {
       if (room.rentalTypeDisplay === 'Hourly' || room.activeReservation?.rentalType === 1) {
@@ -2174,7 +2206,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   }
 
   getRoomRentalOrStatusLabel(room: ExtendedRoomDto): string {
-    if (room.status === 'Clean') return 'Sẵn sàng';
+    if (room.status === 'Clean') return this.getRoomStatusLabel(room);
     if (room.status === 'Occupied') {
       if (room.rentalTypeDisplay === 'Hourly' || room.activeReservation?.rentalType === 1) {
         return 'Theo giờ';
@@ -2190,6 +2222,11 @@ export class RoomsPage implements OnInit, OnDestroy {
   }
 
   getRoomStatusLabel(room: ExtendedRoomDto): string {
+    if (this.isWaiting(room)) {
+      return 'Chờ đến ' + new Intl.DateTimeFormat('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit',
+      }).format(new Date(room.turnoverEndsAtUtc!));
+    }
     return this.statusLabel(room.status);
   }
 
@@ -2204,7 +2241,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   }
 
   onRoomCardClicked(room: ExtendedRoomDto): void {
-    if (room.status === 'Clean') {
+    if (this.isReady(room)) {
       this.openQuickWalkinForRoom(room);
     } else if (room.status === 'Dirty') {
       if (this.canUpdateHousekeeping()) {
@@ -2284,6 +2321,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   }
 
   openQuickWalkinForRoom(room: ExtendedRoomDto): void {
+    if (!this.isReady(room)) return;
     if (!this.authService.activePropertyId()) {
       this.alertService.toastWarning('Vui lòng chọn chi nhánh làm việc trước khi đặt phòng tại quầy.', 'Chế độ Toàn chuỗi');
       this.openContextSelector();

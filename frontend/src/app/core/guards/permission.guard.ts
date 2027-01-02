@@ -23,7 +23,10 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) =>
   const permission = route.data['permission'] as string;
   const action = route.data['action'] as number;
 
-  if (!permission || !action) return true; // Không config → cho qua
+  if (typeof permission !== 'string' || !permission.trim() || !Number.isSafeInteger(action) || action <= 0) {
+    notification.error('Trang chưa được cấu hình quyền truy cập.');
+    return router.createUrlTree(['/forbidden']);
+  }
 
   const isSuperAdmin = tokenStorage.getDecodedToken()?.globalRole === 'SuperAdmin';
   if (isSuperAdmin && permission !== 'AUDIT_LOGS') {

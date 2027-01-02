@@ -113,10 +113,22 @@ public static partial class SubscriptionCatalogHelper
             return ResolvePlanForTier([], SubscriptionTier.Basic);
         }
 
-        var tier = subscription == null || IsBlocked(subscription, DateTime.UtcNow)
-            ? SubscriptionTier.Basic
-            : subscription.Tier;
+        var tier = subscription == null
+            ? await LegacyTierAsync(context, tenantId, cancellationToken) ?? SubscriptionTier.Basic
+            : IsBlocked(subscription, DateTime.UtcNow) ? SubscriptionTier.Basic : subscription.Tier;
         return ResolvePlanForTier(await LoadCatalogAsync(context, false, cancellationToken), tier);
+    }
+
+    // A tenant-level assignment predates subscription history. Never use it to
+    // restore access after a subscription has expired or been suspended.
+    internal static async Task<SubscriptionTier?> LegacyTierAsync(
+        IApplicationDbContext context, Guid tenantId, CancellationToken cancellationToken)
+    {
+        var tier = await context.Tenants.AsNoTracking()
+            .Where(t => t.Id == tenantId && t.Status == TenantStatus.Active)
+            .Select(t => (SubscriptionTier?)t.SubscriptionTier)
+            .FirstOrDefaultAsync(cancellationToken);
+        return tier.HasValue && Enum.IsDefined(tier.Value) ? tier : null;
     }
 
     internal static async Task<List<SubscriptionPlanCatalogDto>> LoadCatalogAsync(
@@ -131,6 +143,7 @@ public static partial class SubscriptionCatalogHelper
             dbPlans = await query
                 .OrderBy(p => p.SortOrder)
                 .ThenBy(p => p.MonthlyPrice)
+                .ThenBy(p => p.Id)
                 .ToListAsync(cancellationToken);
         }
         catch (NotImplementedException)
@@ -213,8 +226,10 @@ public static partial class SubscriptionCatalogHelper
             GetPlatformTenantsQueryHandler.PlanMatchesTier(p.PlanCode, tier));
         if (byCode != null) return byCode;
 
-        var byTierInt = catalog.FirstOrDefault(p => p.Tier == (int)tier);
-        if (byTierInt != null) return byTierInt;
+        // Display order alone is not an entitlement. Keep the other published Pro alias.
+        if (tier == SubscriptionTier.Pro && catalog.FirstOrDefault(p =>
+            string.Equals(p.PlanCode?.Trim(), "PROFESSIONAL", StringComparison.OrdinalIgnoreCase)) is { } pro)
+            return pro;
 
         return BuildFallbackCatalog().First(p => p.Tier == (int)tier);
     }

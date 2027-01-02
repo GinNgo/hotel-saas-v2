@@ -14,6 +14,7 @@ import { PaginationComponent } from '../../shared/components/pagination/paginati
 import { GuestsPage } from '../guests/guests.page';
 import { RolesManagementComponent } from './roles-management.component';
 import { StaffPage } from './staff.page';
+import { PermissionsMatrixComponent } from './permissions-matrix.component';
 
 const functions = [
   { id: 'f1', code: 'ROOMS', name: 'Phòng', moduleCode: 'PMS', supportedActionMask: 15 },
@@ -28,6 +29,8 @@ const role = {
 const staff = {
   getStaffMembers: vi.fn(() => of({ items: [{ id: 's1', fullName: 'An', staffRole: 3, isActive: true }], totalCount: 41 })),
   getRoles: vi.fn(() => of([role])),
+  restoreInheritance: vi.fn(() => of(true)),
+  updateStaffMember: vi.fn(() => of(true)),
   getPermissionFunctions: vi.fn(() => of(functions)),
   getRolesWithPermissions: vi.fn(() => of([role])),
   createRole: vi.fn(() => of(role)), updateRole: vi.fn(() => of(role)), deleteRole: vi.fn(() => of(true))
@@ -49,6 +52,56 @@ describe('Admin lists and roles', () => {
         { provide: LoadingOverlayService, useValue: { begin: vi.fn(), end: vi.fn() } }
       ]
     });
+  });
+
+  it('restores a blocked branch only after confirmation and reloads assignments', async () => {
+    const fixture = TestBed.createComponent(StaffPage);
+    const page = fixture.componentInstance;
+    const confirm = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    Object.assign(TestBed.inject(AlertService), { confirmAction: confirm });
+    fixture.detectChanges();
+    const member = { ...page.staffList()[0], userId: 'desk', propertyId: 'p1', propertyName: 'East',
+      canRestoreInheritance: true, isActive: false };
+    await page.restoreInheritance(member);
+    expect(staff.restoreInheritance).not.toHaveBeenCalled();
+    await page.restoreInheritance(member);
+    expect(staff.restoreInheritance).toHaveBeenCalledExactlyOnceWith(member.id);
+    expect(staff.getStaffMembers).toHaveBeenCalledTimes(2);
+  });
+
+  it('retains a custom role occupation and explicitly clears the branch when assigning HQ', () => {
+    const fixture = TestBed.createComponent(StaffPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.pageData.update(data => data && { ...data, canAssignTenantWide: true });
+    const member = { ...page.staffList()[0], userId: 'desk', propertyId: 'p1', roleId: role.id,
+      staffRole: StaffRole.Housekeeper };
+    page.openEditModal(member);
+    page.editForm.propertyId = null;
+    page.submitEdit();
+    expect(staff.updateStaffMember).toHaveBeenCalledWith(member.id, expect.objectContaining({
+      roleId: role.id, staffRole: StaffRole.Housekeeper, propertyId: '00000000-0000-0000-0000-000000000000'
+    }));
+  });
+
+  it('limits individual and bulk grants to the actions supported by each function', () => {
+    staff.getPermissionFunctions.mockReturnValueOnce(of([{ ...functions[0], supportedActionMask: 1 }]));
+    const editor = TestBed.createComponent(RolesManagementComponent);
+    editor.detectChanges();
+    editor.componentInstance.openCreateRoleModal();
+    const fixture = TestBed.createComponent(PermissionsMatrixComponent);
+    const matrix = fixture.componentInstance;
+    fixture.componentRef.setInput('rows', editor.componentInstance.matrixRows());
+    matrix.rowsChange.subscribe(rows => fixture.componentRef.setInput('rows', rows));
+    const row = matrix.rows()[0];
+    matrix.toggleCell(row, 'canDelete');
+    matrix.toggleColumn('canUpdate');
+    expect(matrix.rows()[0]).toMatchObject({ canRead: false, canUpdate: false, canDelete: false });
+    matrix.applyGlobalScorePreset(15);
+    expect(matrix.rows()[0]).toMatchObject({ canRead: true, canCreate: false, canUpdate: false, canDelete: false });
+    expect(matrix.globalMasterState()).toBe('all');
+    matrix.toggleAllMaster();
+    expect(matrix.rows()[0].canRead).toBe(false);
   });
 
   it('starts both creation paths empty and preserves rights on edit or explicit clone', () => {

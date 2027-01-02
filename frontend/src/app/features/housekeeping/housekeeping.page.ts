@@ -91,15 +91,15 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
           <button
             type="button"
             (click)="toggleAutoSync()"
+            aria-label="Tự làm mới · {{ autoSyncEnabled() ? 'Bật' : 'Tắt' }} · 10 giây · Đồng bộ dữ liệu buồng phòng"
             [attr.aria-pressed]="autoSyncEnabled()"
-            aria-label="Tự làm mới dữ liệu buồng phòng mỗi 10 giây"
             class="inline-flex justify-center min-w-11 items-center gap-1.5 min-h-11 px-3 py-2 rounded-xl border text-xs font-medium transition-colors shadow-2xs cursor-pointer"
             [ngClass]="autoSyncEnabled() ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
             [title]="autoSyncEnabled() ? 'Tự động đồng bộ máy chủ đang BẬT (định kỳ 10 giây)' : 'Tự động đồng bộ đang TẮT'"
           >
             <i class="pi" aria-hidden="true" [ngClass]="autoSyncEnabled() ? 'pi-clock' : 'pi-pause'"></i>
-            <span class="hidden sm:inline lg:hidden">Tự làm mới · {{ autoSyncEnabled() ? 'Bật' : 'Tắt' }}</span>
-            <span class="hidden lg:inline">Tự làm mới {{ autoSyncEnabled() ? 'bật' : 'tắt' }}</span>
+            <span class="hidden sm:inline">Tự làm mới · {{ autoSyncEnabled() ? 'Bật' : 'Tắt' }}</span>
+            <span class="hidden lg:inline" aria-hidden="true">· 10 giây</span>
           </button>
 
           <button

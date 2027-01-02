@@ -25,7 +25,14 @@ import {
   VIETNAMESE_ROLE_META
 } from '../../features/staff/roles-management.utils';
 
-type StaffPage = PagedResult<StaffMemberDto> & { roleCounts?: StaffRoleCounts };
+export type StaffPageResult = PagedResult<StaffMemberDto> & {
+  roleCounts?: StaffRoleCounts;
+  accountCount?: number;
+  canAssignTenantWide?: boolean;
+  canManageOwners?: boolean;
+  branchId?: string | null;
+  excludedPropertyIds?: string[];
+};
 
 export type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
 
@@ -59,14 +66,14 @@ export class StaffService {
     }));
   }
 
-  getStaffMembers(filter?: GetStaffFilter): Observable<StaffPage> {
+  getStaffMembers(filter?: GetStaffFilter): Observable<StaffPageResult> {
     let params = ListQueryService.params(filter);
     if (filter?.propertyId) params = params.set('propertyId', filter.propertyId);
     if (filter?.tenantWide !== undefined) params = params.set('tenantWide', filter.tenantWide);
     if (filter?.staffRole !== undefined) params = params.set('staffRole', filter.staffRole.toString());
     if (filter?.isActive !== undefined) params = params.set('isActive', filter.isActive.toString());
 
-    const emptyPage: StaffPage = {
+    const emptyPage: StaffPageResult = {
       items: [],
       totalCount: 0,
       page: filter?.page || 1,
@@ -77,7 +84,7 @@ export class StaffService {
     };
 
     return this.http
-      .get<ApiResponse<StaffPage>>(this.baseUrl, { params })
+      .get<ApiResponse<StaffPageResult>>(this.baseUrl, { params })
       .pipe(map(res => {
         const page = res.data ?? emptyPage;
         return {
@@ -96,7 +103,7 @@ export class StaffService {
       .pipe(
         map(res =>
           (res.data || []).map(r => {
-            const meta = VIETNAMESE_ROLE_META[(r.code || '').toUpperCase()];
+            const meta = r.isSystemRole ? VIETNAMESE_ROLE_META[r.code.toUpperCase()] : undefined;
             return {
               ...r,
               name: meta ? meta.name : r.name,
@@ -172,6 +179,12 @@ export class StaffService {
     return this.http
       .put<ApiResponse<StaffMemberDto>>(`${this.baseUrl}/${id}`, payload)
       .pipe(map(res => res.data!));
+  }
+
+  restoreInheritance(id: string): Observable<boolean> {
+    return this.http
+      .post<ApiResponse<boolean>>(this.baseUrl + '/' + id + '/restore-inheritance', {})
+      .pipe(map(res => res.success));
   }
 
   deleteStaffMember(id: string): Observable<boolean> {

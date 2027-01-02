@@ -28,6 +28,19 @@ namespace HotelSaas.Application.Tests.Reservations;
 /// </summary>
 public sealed class ReservationBookingCoreTests
 {
+    [Theory]
+    [InlineData(0, 30)]
+    [InlineData(30, 30)]
+    [InlineData(60, 60)]
+    public void Turnover_UsesActualDepartureAndReleasesAtBoundary(int configured, int expected)
+    {
+        var departure = new DateTime(2026, 12, 31, 16, 50, 0, DateTimeKind.Utc);
+        var boundary = departure.AddMinutes(expected);
+        Assert.False(ReservationTimeHelper.IsInTurnover(null, departure, configured));
+        Assert.True(ReservationTimeHelper.IsInTurnover(departure, boundary.AddTicks(-1), configured));
+        Assert.False(ReservationTimeHelper.IsInTurnover(departure, boundary, configured));
+    }
+
     [Fact]
     public void HasOverlap_EnforcesMinimum30MinutesBuffer_WhenPropertyConfiguredLessThan30()
     {

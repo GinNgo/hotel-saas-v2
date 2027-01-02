@@ -106,6 +106,7 @@ public sealed class ExtendGuestHoldCommandHandler : IRequestHandler<ExtendGuestH
         // 3. Re-load tracked reservation under lock to serialize concurrent extension / confirm / cancel requests
         var reservation = await _context.Reservations
             .IgnoreQueryFilters()
+            .Include(r => r.Room)
             .FirstOrDefaultAsync(r => r.Id == initialRes.Id, cancellationToken);
 
         if (reservation == null)
@@ -189,6 +190,11 @@ public sealed class ExtendGuestHoldCommandHandler : IRequestHandler<ExtendGuestH
         }
 
         var bufferMinutes = Math.Max(ReservationTimeHelper.MinimumTurnoverBufferMinutes, property.BufferMinutes);
+        if (ReservationTimeHelper.IsInTurnover(reservation.Room?.LastCheckOutAtUtc, snapshot.StartAtUtc, bufferMinutes))
+        {
+            await tx.RollbackAsync(cancellationToken);
+            throw new ConflictException("ERR_ROOM_UNAVAILABLE_FOR_EXTENSION", "Giờ nhận chưa đủ khoảng đệm sau lượt trả phòng trước.");
+        }
         var otherRoomReservations = await _context.Reservations
             .IgnoreQueryFilters()
             .AsNoTracking()

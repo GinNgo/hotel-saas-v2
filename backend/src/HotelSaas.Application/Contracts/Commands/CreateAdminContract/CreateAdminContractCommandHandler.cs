@@ -35,8 +35,14 @@ public sealed class CreateAdminContractCommandHandler : IRequestHandler<CreateAd
             throw new BadRequestException("ERR_TENANT_REQUIRED", "Cần chọn Khách sạn / Doanh nghiệp đối tác.");
         }
 
+        if (_currentUser.TenantId is Guid scopedTenant && scopedTenant != request.TenantId)
+        {
+            throw new ForbiddenException("ERR_CONTRACT_TENANT", "Đối tác không khớp với phạm vi truy cập.");
+        }
+
         var tenant = await _context.Tenants
             .IgnoreQueryFilters()
+            .AsNoTracking()
             .FirstOrDefaultAsync(t => t.Id == request.TenantId, cancellationToken);
 
         if (tenant == null)
@@ -57,25 +63,41 @@ public sealed class CreateAdminContractCommandHandler : IRequestHandler<CreateAd
             throw new ConflictException("ERR_CONTRACT_NUMBER_EXISTS", "Số hợp đồng đã tồn tại.");
         }
 
+        var plan = await AdminContractHelper.RequireActivePlanAsync(_context, request.PlanCode, cancellationToken);
+        var cycle = AdminContractHelper.ParseBillingCycle(request.BillingCycle);
+        var type = string.IsNullOrWhiteSpace(request.ContractType) ? "Standard" : request.ContractType.Trim();
+        if (string.IsNullOrWhiteSpace(request.ContractNumber))
+        {
+            // Retries of the same agreement otherwise get different generated numbers.
+            await _context.LockIdempotencyKeyAsync(tenant.Id,
+                $"contract:{plan.Code}:{request.StartDate:yyyyMMdd}:{request.EndDate:yyyyMMdd}", cancellationToken);
+            if (await _context.TenantContracts.IgnoreQueryFilters().AnyAsync(c =>
+                c.TenantId == tenant.Id && c.PlanCode == plan.Code && c.ContractType == type &&
+                c.StartDate == request.StartDate && c.EndDate == request.EndDate &&
+                c.BillingCycle == cycle && c.ContractValue == request.ContractValue &&
+                c.Status != TenantContractStatus.Terminated && c.Status != TenantContractStatus.Expired, cancellationToken))
+            {
+                throw new ConflictException("ERR_CONTRACT_EXISTS", "Đối tác đã có hợp đồng cùng gói, kỳ hạn và giá trị.");
+            }
+        }
+
         var now = DateTime.UtcNow;
         var contract = new TenantContract
         {
             Id = Guid.NewGuid(),
-            TenantId = request.TenantId,
+            TenantId = tenant.Id,
             ContractNumber = contractNo,
-            PlanCode = (request.PlanCode ?? "PRO").Trim().ToUpperInvariant(),
-            PlanName = (request.PlanName ?? string.Empty).Trim(),
-            ContractType = string.IsNullOrWhiteSpace(request.ContractType) ? "Standard" : request.ContractType.Trim(),
+            PlanCode = plan.Code,
+            PlanName = plan.Name,
+            ContractType = type,
             RepresentativeName = (request.RepresentativeName ?? string.Empty).Trim(),
             RepresentativeEmail = (request.RepresentativeEmail ?? string.Empty).Trim(),
             RepresentativePhone = request.RepresentativePhone?.Trim() ?? string.Empty,
             StartDate = request.StartDate,
             EndDate = request.EndDate,
-            BillingCycle = AdminContractHelper.ParseBillingCycle(request.BillingCycle),
+            BillingCycle = cycle,
             ContractValue = request.ContractValue,
-            Status = TenantContractStatus.Active,
-            SignedAtUtc = now,
-            DigitalSignatureHash = AdminContractHelper.GenerateDigitalSignatureHash(contractNo, request.TenantId),
+            Status = TenantContractStatus.Draft,
             TermsAndConditions = string.IsNullOrWhiteSpace(request.TermsAndConditions)
                 ? DefaultTermsAndConditions
                 : request.TermsAndConditions.Trim(),

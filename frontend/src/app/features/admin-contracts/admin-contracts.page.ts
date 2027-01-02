@@ -20,7 +20,6 @@ import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DatePicker } from 'primeng/datepicker';
 import { parseCalendarDate, formatCalendarDate, getTodayVnDateString, parseDateParts } from '../../core/utils/date-time.util';
-import { Router } from '@angular/router';
 import { HasUnsavedChanges } from '../../core/guards/unsaved-changes.guard';
 import { AdminContractsService } from '../../core/services/admin-contracts.service';
 import { AdminPlansService } from '../../core/services/admin-plans.service';
@@ -94,7 +93,7 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
           </button>
           <button
             type="button"
-            (click)="openCreateModal()" [disabled]="busy() || loadingTenants() || loadingPlans() || !availablePlans().length || !tenantOptions().length"
+            (click)="openCreateModal()" [disabled]="loadFailed() || busy() || loadingTenants() || loadingPlans() || !availablePlans().length || !tenantOptions().length"
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <i class="pi pi-plus" aria-hidden="true"></i>
@@ -130,7 +129,7 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
           <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{{ activeCount() }}</div>
         </div>
         <div class="flex flex-col justify-between bg-white dark:bg-slate-900 px-2 py-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-          <div class="text-xs font-medium text-slate-600 dark:text-slate-400 sm:uppercase">{{ 'adminContracts.pendingContracts' | t }}</div>
+          <div class="text-xs font-medium text-slate-600 dark:text-slate-400 sm:uppercase">Bản nháp và chờ ký</div>
           <div class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{{ pendingCount() }}</div>
         </div>
         <div class="col-span-full sm:col-span-1 flex flex-wrap items-center justify-between gap-1 sm:block bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
@@ -197,7 +196,7 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
               <div class="flex items-start justify-between gap-2">
                 <div>
                   <div class="font-mono font-bold text-sm text-slate-900 dark:text-slate-100 tabular-nums">{{ c.contractNumber }}</div>
-                  <div class="font-semibold text-slate-800 dark:text-slate-200">{{ c.tenantName }}</div>
+                  <div class="font-semibold text-slate-800 dark:text-slate-200">{{ c.tenantName }}{{ c.tenantCode ? ' (' + c.tenantCode + ')' : '' }}</div>
                   <div class="text-slate-500 dark:text-slate-400">{{ c.representativeName }} ({{ c.representativePhone }})</div>
                 </div>
                 <span class="shrink-0 font-mono font-bold text-sm text-slate-900 dark:text-slate-100 tabular-nums">{{ c.contractValue | vndCurrency }}</span>
@@ -224,8 +223,8 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
                   @if (c.status === 'Draft' || c.status === 'PendingSignature') {
                     <button
                       type="button"
-                      (click)="signContract(c)" [disabled]="busy()"
-                      [attr.aria-label]="'Ký xác nhận và kích hoạt hợp đồng ' + c.contractNumber"
+                      (click)="activateContract(c)" [disabled]="busy()"
+                      [attr.aria-label]="'Xác nhận hiệu lực hợp đồng ' + c.contractNumber"
                       class="min-w-11 min-h-11 inline-flex items-center justify-center text-emerald-600 hover:bg-emerald-50 rounded-xl cursor-pointer"
                     >
                       <i class="pi pi-check-circle" aria-hidden="true"></i>
@@ -279,7 +278,7 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
                     {{ c.contractNumber }}
                   </td>
                   <td class="py-3.5 px-4">
-                    <div class="font-semibold text-slate-900 dark:text-slate-100">{{ c.tenantName }}</div>
+                    <div class="font-semibold text-slate-900 dark:text-slate-100">{{ c.tenantName }}{{ c.tenantCode ? ' (' + c.tenantCode + ')' : '' }}</div>
                     <div class="text-xs text-slate-500 dark:text-slate-400">{{ c.representativeName }} ({{ c.representativePhone }})</div>
                   </td>
                   <td class="py-3.5 px-4">
@@ -304,7 +303,7 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
                       }
                       @case ('PendingSignature') {
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
-                          <span class="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true"></span> Chờ ký số
+                          <span class="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true"></span> Chờ ký
                         </span>
                       }
                       @case ('Draft') {
@@ -339,10 +338,10 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
                       @if (c.status === 'Draft' || c.status === 'PendingSignature') {
                         <button
                           type="button"
-                          (click)="signContract(c)" [disabled]="busy()"
-                          [attr.aria-label]="'Ký xác nhận điện tử và kích hoạt hợp đồng ' + c.contractNumber"
+                          (click)="activateContract(c)" [disabled]="busy()"
+                          [attr.aria-label]="'Xác nhận hiệu lực hợp đồng ' + c.contractNumber"
                           class="min-w-11 min-h-11 inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                          title="Ký xác nhận điện tử & Kích hoạt"
+                          title="Xác nhận hiệu lực hợp đồng"
                         >
                           <i class="pi pi-check-circle" aria-hidden="true"></i>
                         </button>
@@ -401,8 +400,8 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
           >
             <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
               <div>
-                <h3 id="create-contract-modal-title" class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">Khởi Tạo Hợp Đồng Dịch Vụ SaaS Mới</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Ký kết cung cấp bản quyền phần mềm quản lý khách sạn</p>
+                <h3 id="create-contract-modal-title" class="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">Tạo bản nháp hợp đồng SaaS</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bản nháp áp dụng cho toàn bộ đối tác, bao gồm các chi nhánh.</p>
               </div>
               <button
                 type="button"
@@ -548,7 +547,7 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
                 class="min-h-11 inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 <i class="pi pi-check" [class.animate-spin]="isSaving()" aria-hidden="true"></i>
-                <span>{{ isSaving() ? 'Đang tạo...' : 'Tạo và kích hoạt' }}</span>
+                <span>{{ isSaving() ? 'Đang tạo...' : 'Lưu bản nháp' }}</span>
               </button>
             </div>
           </div>
@@ -561,7 +560,6 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   private readonly plansService = inject(AdminPlansService);
   private readonly platformGovernanceService = inject(PlatformGovernanceService, { optional: true });
   private readonly alertService = inject(AlertService);
-  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly contracts = signal<TenantContractDto[]>([]);
@@ -622,12 +620,12 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
     return formatCalendarDate(this.newEndDateValue);
   }
   newContractValue = 0;
-  private readonly defaultTerms = 'Bên A cam kết cung cấp dịch vụ hạ tầng SaaS Hotel v2 với SLA 99.9%, hỗ trợ backup hàng ngày và bảo mật tuyệt đối.';
+  private readonly defaultTerms = 'Bên A cung cấp bản quyền sử dụng Nền tảng Quản trị Khách sạn Hotel SaaS Platform v2 theo định mức cam kết. Bên B chịu trách nhiệm thanh toán đúng kỳ hạn và tuân thủ các quy định vận hành an toàn dữ liệu.';
 
   newTerms = this.defaultTerms;
 
   readonly activeCount = computed(() => this.contracts().filter(c => c.status === 'Active').length);
-  readonly pendingCount = computed(() => this.contracts().filter(c => c.status === 'PendingSignature').length);
+  readonly pendingCount = computed(() => this.contracts().filter(c => c.status === 'Draft' || c.status === 'PendingSignature').length);
   readonly totalValue = computed(() =>
     this.contracts()
       .filter(c => c.status === 'Active')
@@ -636,7 +634,7 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
 
   readonly statusLabels: Record<string, string> = {
     Active: 'Có hiệu lực',
-    PendingSignature: 'Chờ ký số',
+    PendingSignature: 'Chờ ký',
     Draft: 'Bản nháp',
     PendingRenewal: 'Chờ gia hạn',
     Expired: 'Hết hạn',
@@ -716,7 +714,7 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   }
 
   loadTenants(): void {
-    if (!this.platformGovernanceService) {
+    if (!this.platformGovernanceService || this.loadingTenants() || this.showCreateModal()) {
       return;
     }
     this.tenantOptions.set([]);
@@ -769,6 +767,8 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   loadContracts(): void {
     if (this.busy() || this.showCreateModal()) return;
     this.loadFailed.set(false);
+    this.hasLoaded.set(false);
+    this.contracts.set([]);
     this.isLoading.set(true);
     this.contractsService
       .getAllContracts()
@@ -819,7 +819,7 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   }
 
   openCreateModal(): void {
-    if (this.busy() || this.showCreateModal()) return;
+    if (this.busy() || this.showCreateModal() || this.loadingTenants() || this.loadingPlans() || this.loadFailed()) return;
     this.newTenantId = '';
     this.newContractValue = 0;
     this.newTerms = this.defaultTerms;
@@ -886,15 +886,16 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       notes: 'Hợp đồng tạo bởi SuperAdmin portal'
     };
 
+    const snapshot = this.buildCreateSnapshot();
     this.isSaving.set(true);
     try {
       const confirmed = await this.alertService.confirmAction({
-        title: 'Tạo và kích hoạt hợp đồng?',
-        text: `${tenant.label} · ${plan.name} · ${req.startDate} đến ${req.endDate} · ${this.newContractValue.toLocaleString('vi-VN')} ₫. Hợp đồng sẽ có hiệu lực ngay khi tạo.`,
-        confirmButtonText: 'Tạo và kích hoạt',
+        title: 'Lưu bản nháp hợp đồng?',
+        text: `${tenant.label} · ${plan.name} · ${req.startDate} đến ${req.endDate} · ${this.newContractValue.toLocaleString('vi-VN')} ₫. Bản nháp chưa có hiệu lực và không thay đổi gói đang dùng.`,
+        confirmButtonText: 'Lưu bản nháp',
         cancelButtonText: 'Kiểm tra lại'
       });
-      if (!confirmed || this.destroyRef.destroyed) {
+      if (!confirmed || this.destroyRef.destroyed || snapshot !== this.buildCreateSnapshot()) {
         this.isSaving.set(false);
         return;
       }
@@ -907,9 +908,13 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       .createContract(req)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
-          this.alertService.success('Đã tạo mới hợp đồng thành công!');
+        next: created => {
           this.isSaving.set(false);
+          if (!created?.id || created.tenantId !== req.tenantId || created.planCode !== req.planCode || created.status !== 'Draft') {
+            this.alertService.error('Phản hồi không khớp với bản nháp. Hãy tải lại danh sách để kiểm tra trước khi lưu tiếp.');
+            return;
+          }
+          this.alertService.success('Đã lưu bản nháp hợp đồng.');
           this.showCreateModal.set(false);
           this.loadContracts();
         },
@@ -920,7 +925,7 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       });
   }
 
-  async signContract(c: TenantContractDto): Promise<void> {
+  async activateContract(c: TenantContractDto): Promise<void> {
     if (c.status !== 'Draft' && c.status !== 'PendingSignature') return;
     return this.changeStatus(c, 'Active');
   }
@@ -932,21 +937,28 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
 
   private async changeStatus(c: TenantContractDto, status: 'Active' | 'Terminated'): Promise<void> {
     if (this.busy() || this.showCreateModal()) return;
-    const sign = status === 'Active';
+    if (!this.contracts().some(row => row.id === c.id && row.tenantId === c.tenantId && row.status === c.status)) return;
+    const activate = status === 'Active';
     const text = `${c.contractNumber} · ${c.tenantName} · ${c.planName}`;
     return confirmedAction(this.confirming, this.destroyRef,
-      () => sign
-        ? this.alertService.confirmAction({ title: 'Ký và kích hoạt hợp đồng?', text, confirmButtonText: 'Ký và kích hoạt' })
+      () => activate
+        ? this.alertService.confirmAction({ title: 'Xác nhận hợp đồng đã có hiệu lực?',
+          text: text + '. Chỉ xác nhận khi hai bên đã ký. Thao tác này không tạo chữ ký điện tử hay thay đổi gói dịch vụ.',
+          confirmButtonText: 'Xác nhận hiệu lực' })
         : this.alertService.confirmDelete({ title: 'Chấm dứt hợp đồng?', text, confirmButtonText: 'Chấm dứt hợp đồng' }),
       () => this.contractsService.updateContractStatus(c.id, {
         status,
-        note: sign ? 'Đã ký số và kích hoạt trực tuyến' : 'Chấm dứt trước hạn theo yêu cầu của đối tác hoặc quản trị viên'
+        note: activate ? 'Quản trị viên xác nhận hiệu lực hợp đồng' : 'Chấm dứt trước hạn theo yêu cầu của đối tác hoặc quản trị viên'
       }),
       updated => {
+        if (updated?.id !== c.id || updated.tenantId !== c.tenantId || updated.status !== status) {
+          this.alertService.error('Kết quả không khớp hợp đồng đã chọn. Vui lòng tải lại danh sách.');
+          return;
+        }
         this.contracts.update(list => list.map(item => item.id === updated.id ? { ...item, ...updated } : item));
-        this.alertService.success(`${sign ? 'Đã ký điện tử và kích hoạt' : 'Đã chấm dứt'} hợp đồng ${updated.contractNumber || c.contractNumber}`);
+        this.alertService.success(`${activate ? 'Đã xác nhận hiệu lực' : 'Đã chấm dứt'} hợp đồng ${updated.contractNumber || c.contractNumber}`);
       },
-      err => this.alertService.error(actionError(err, sign ? 'Lỗi khi ký số' : 'Lỗi khi chấm dứt hợp đồng'))
+      err => this.alertService.error(actionError(err, activate ? 'Lỗi khi xác nhận hiệu lực' : 'Lỗi khi chấm dứt hợp đồng'))
     );
   }
 }

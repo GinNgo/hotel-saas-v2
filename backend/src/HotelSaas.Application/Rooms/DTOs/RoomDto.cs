@@ -29,4 +29,5 @@ public sealed record RoomDto(
     string RoomTypeCode,
     decimal BasePrice,
     DateTime CreatedAtUtc,
-    string? PropertyName = null);
+    string? PropertyName = null,
+    DateTime? TurnoverEndsAtUtc = null);

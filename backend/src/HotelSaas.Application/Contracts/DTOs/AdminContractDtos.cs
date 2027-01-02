@@ -6,6 +6,7 @@ public sealed class AdminContractSummaryDto
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    public string TenantCode { get; set; } = string.Empty;
     public string TenantName { get; set; } = string.Empty;
     public string ContractNumber { get; set; } = string.Empty;
     public string PlanCode { get; set; } = string.Empty;

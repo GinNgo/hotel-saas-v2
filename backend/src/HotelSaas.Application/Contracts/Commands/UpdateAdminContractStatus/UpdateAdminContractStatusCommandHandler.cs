@@ -33,6 +33,8 @@ public sealed class UpdateAdminContractStatusCommandHandler : IRequestHandler<Up
             throw new BadRequestException("ERR_INVALID_STATUS", "Trạng thái hợp đồng không hợp lệ.");
         }
 
+        await using var transaction = await _context.BeginTransactionAsync(cancellationToken);
+        await _context.LockIdempotencyKeyAsync(Guid.Empty, $"contract-status:{request.Id}", cancellationToken);
         var contract = await _context.TenantContracts
             .IgnoreQueryFilters()
             .Include(c => c.Tenant)
@@ -43,13 +45,30 @@ public sealed class UpdateAdminContractStatusCommandHandler : IRequestHandler<Up
             throw new NotFoundException("Không tìm thấy hợp đồng.");
         }
 
-        contract.Status = newStatus;
-        if (newStatus == TenantContractStatus.Active && !contract.SignedAtUtc.HasValue)
+        if (_currentUser.TenantId is Guid scopedTenant && scopedTenant != contract.TenantId)
         {
-            contract.SignedAtUtc = DateTime.UtcNow;
-            contract.DigitalSignatureHash = AdminContractHelper.GenerateDigitalSignatureHash(contract.ContractNumber, contract.TenantId);
+            throw new ForbiddenException("ERR_CONTRACT_TENANT", "Đối tác không khớp với phạm vi truy cập.");
         }
 
+        var allowed = contract.Status switch
+        {
+            TenantContractStatus.Draft => newStatus is TenantContractStatus.Active or TenantContractStatus.Terminated,
+            TenantContractStatus.Active => newStatus is TenantContractStatus.PendingRenewal or TenantContractStatus.Expired or TenantContractStatus.Terminated,
+            TenantContractStatus.PendingRenewal => newStatus is TenantContractStatus.Active or TenantContractStatus.Expired or TenantContractStatus.Terminated,
+            _ => false
+        };
+        if (!allowed)
+        {
+            throw new BadRequestException("ERR_CONTRACT_TRANSITION", "Không thể chuyển trạng thái hợp đồng. Vui lòng tải lại danh sách.");
+        }
+
+        if (newStatus == TenantContractStatus.Active)
+        {
+            await AdminContractHelper.RequireActivePlanAsync(_context, contract.PlanCode, cancellationToken);
+        }
+
+        // Recording the agreement's status neither signs it nor provisions a subscription.
+        contract.Status = newStatus;
         var effectiveNote = !string.IsNullOrWhiteSpace(request.Note) ? request.Note : request.Notes;
         if (!string.IsNullOrWhiteSpace(effectiveNote))
         {
@@ -62,6 +81,7 @@ public sealed class UpdateAdminContractStatusCommandHandler : IRequestHandler<Up
         contract.UpdatedAtUtc = DateTime.UtcNow;
         await _context.SaveChangesAsync(cancellationToken);
 
+        await transaction.CommitAsync(cancellationToken);
         return AdminContractHelper.ToSummaryDto(contract);
     }
 }
