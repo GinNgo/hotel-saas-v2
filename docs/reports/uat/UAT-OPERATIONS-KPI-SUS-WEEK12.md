@@ -118,12 +118,23 @@
 
 ---
 
-## 5. Bộ công cụ sẵn sàng thu thập Human UAT / KPI-02 / SUS
+## 5. Bộ công cụ sẵn sàng thu thập Human UAT / KPI-02 / SUS (Kiểm tra công cụ — tách biệt với dữ liệu người thật)
 
-- Bộ công cụ ngoài Git tại `D:\hotel-saas-v2-week12-artifacts\collection-kit\` (sao chép đồng bộ từ bộ đã chuẩn hóa ở Tuần 11 gồm `uat-helper.html`, `calculate-week11-metrics.mjs`, và các mẫu CSV trống `uat-results.csv`, `kpi01-runs.csv`, `kpi02-runs.csv`, `sus-responses.csv`).
-- Kết quả tự kiểm tra công thức ngày 30/12/2026:
+- Bộ công cụ ngoài Git tại `D:\hotel-saas-v2-week12-artifacts\collection-kit\` đã được chuẩn hóa riêng cho Tuần 12 gồm:
+  - Hướng dẫn điều phối 29 ca: `WEEK12-FACILITATOR-RUNBOOK-29-CASES.md` (trong đó `UAT-HK-07` tách rõ 2 bước: **7A** chặn nhận phòng bẩn `BR-HK01` và **7B** kiểm tra khoảng đệm `30 phút` giữa 2 lượt đặt cùng phòng sạch theo `ReservationTimeHelper.HasOverlap`, chỉ tính `PASS` khi **trong cùng một lượt** có đồng thời `7A=PASS` và `7B=PASS`, không ghép bước từ các lượt khác nhau).
+  - Giao diện bấm giờ & chấm ca: `uat-helper.html` (hỗ trợ ghi 2 bước `7A`/`7B` của `UAT-HK-07` cho cả `Attempt=1` và `Attempt>1`, xuất định dạng `[7A:...] | [7B:...]` và xuất đủ 3 file `w12-uat-29-cases-template.csv`, `w12-kpi02-stopwatch-template.csv`, `w12-sus-responses-template.csv` khớp 100% cột với `calculate-week12-metrics.mjs`).
+  - Script kiểm duyệt & tổng hợp: `calculate-week12-metrics.mjs` (áp dụng cùng quy tắc `UAT-HK-07` cho lượt đầu, lượt chạy lại và CSV nhập tay — báo số dòng, số lượt và bước lỗi nếu khai `PASS` thiếu bước hoặc có bước chưa đạt; chặn đếm trùng cặp `CaseId` + `Attempt`; khóa ngưỡng `KPI-02-CheckIn ≤ 90s` có cột đối chiếu riêng M02 `≤ 120s`; `KPI-02-CheckOut ≤ 120s` yêu cầu `InvoiceReadyConfirmed = Yes`; từ chối ô `Seconds` trống; tách điểm SUS nhóm `OPS` khỏi `B2C`; kiểm tra PII/Secret).
+- **Minh chứng kỹ thuật cho bước 7B của `UAT-HK-07` — Kiểm chứng fixture khoảng đệm 30 phút (mốc chạy `2027-01-02T02:33:15.899Z` / `09:33:15 UTC+7` trên DB test local cô lập `hotel_saas_week12_e2e` + Backend `127.0.0.1:5283`, đối chiếu `D:\hotel-saas-v2-week12-artifacts\w12-hk07-buffer-29-30-verification.json`):**
+  - Cơ sở `Grand Hotel Sài Gòn (Quận 1)` (`CN-Q1`) cấu hình đệm **30 phút** (`bufferMinutes = 30`, khớp `ReservationTimeHelper.MinimumTurnoverBufferMinutes = 30`).
+  - Phòng test **205** (`Standard Twin (Q1)`) trước khi thử hai biên có trạng thái `statusBeforeBoundaries = 1|true`, với `isClean = true`, `isActive = true` và `cleanAndActiveConfirmed = true`.
+  - Đơn gốc A theo giờ (`Confirmed`, mã `RES-7HUBPB`): `2027-01-03 10:00 – 12:00 (+07:00)` → `HTTP 201`.
+  - **Biên 29 phút** (`2027-01-03 12:29 – 14:29 +07:00`, cùng phòng `205`): bị chặn với **`HTTP 409 – ERR_ROOM_UNAVAILABLE`** (*"Phòng 205 đã có người đặt trong khoảng thời gian này hoặc vi phạm khoảng đệm dọn phòng 30 phút."*) → **PASS**.
+  - **Biên đúng 30 phút** (`2027-01-03 12:30 – 14:30 +07:00`, cùng phòng `205`): được chấp nhận với **`HTTP 201`**, trạng thái **`Confirmed`** (mã `RES-FHFM9F`) → **PASS**.
+  - Sau khi dọn dữ liệu kiểm thử, còn **0 đơn tạm** (`remainingTempReservations = 0`, `cleaned = true`).
+  - **Quy tắc chốt `UAT-HK-07`:** Chỉ đạt `PASS` khi cả **7A** (chặn nhận phòng bẩn `BR-HK01`) và **7B** (đệm 30 phút) **cùng đạt trong một lượt**, áp dụng đồng nhất cho lượt đầu, lượt chạy lại (`Attempt >= 2`) và CSV nhập tay.
+- Kết quả tự kiểm tra công cụ (chạy trên dữ liệu giả trong bộ nhớ/thư mục tạm, không ghi vào mẫu thu thập chính thức):
   ```text
-  node D:\hotel-saas-v2-week12-artifacts\collection-kit\calculate-week11-metrics.mjs --self-test
-  -> SELF-TEST PASSED: UAT, KPI, Brooke (1996) SUS & PII Guard verified 100%
+  node D:\hotel-saas-v2-week12-artifacts\collection-kit\calculate-week12-metrics.mjs --self-test
+  -> WEEK 12 SELF-TEST PASSED: UAT duplicate/schema guard, KPI-02 blank-seconds/locked-90s-120s/A4-check, SUS OPS/B2C separation, PII/Secret guard & Helper->CSV->Calculator E2E pipeline verified 100%
   ```
-- **Trạng thái dữ liệu người thật hiện tại:** `WAITING FOR HUMAN PARTICIPANTS` (`0` phiếu UAT, `0` lượt KPI-02, `0/5` phiếu SUS vận hành). Khi sinh viên mời người tham gia thật thao tác trực tiếp trên hệ thống và nhập kết quả vào bộ công cụ, chỉ cần chạy lại `calculate-week11-metrics.mjs` để tổng hợp số liệu trung thực vào biên bản cuối cùng.
+- **Trạng thái dữ liệu người thật hiện tại (kiểm chứng lại trên 3 mẫu `w12-*.csv` trống):** `WAITING FOR HUMAN PARTICIPANTS` (`0/29` ca UAT người thật, `0` lượt KPI-02 người thật, `0/5` phiếu SUS vận hành `OPS`). Kết quả kiểm chứng fixture và kiểm tra công cụ ở trên là **kiểm thử kỹ thuật**, **không** được tính là kết quả UAT, KPI hay SUS người thật.
